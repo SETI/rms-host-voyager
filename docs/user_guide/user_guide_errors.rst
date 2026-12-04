@@ -12,7 +12,8 @@ Reading an image file
 
 :exc:`~oops.host.PdsHostError`
     The PDS3 label cannot be parsed, or it has no ``^IMAGE`` pointer, as the labels of
-    the ``_RESLOC`` and ``_GEOMA`` tables have none. The message names the label.
+    the ``_RESLOC`` and ``_GEOMA`` tables have none, or, unless ``astrometry`` is True, it
+    has no ``IMAGE`` object. The message names the label.
 
 :exc:`~oops.host.VicarHostError`
     The VICAR file cannot be read: its header cannot be parsed, its data are cut short,

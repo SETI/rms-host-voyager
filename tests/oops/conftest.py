@@ -213,6 +213,8 @@ class FakeSpice:
         spice_paths (list[tuple[str, str]]): The (SPICE name, path ID) of each SpicePath.
         ckgp (list[tuple[int, float, float, str]]): The arguments of each `cspyce.ckgp`.
         missing (set[float]): Ticks at which `cspyce.ckgp` lacks a record.
+        ckgp_errors (dict[float, Exception]): Ticks at which `cspyce.ckgp` raises the
+            given error instead.
         pxform (list[tuple[str, str]]): The (from, to) frames of each `cspyce.pxform`.
         spkcov (list[tuple[str, int]]): The (file, body) of each `cspyce.spkcov`.
         spice_frames (list[str]): The name given to each `SpiceFrame.get`.
@@ -226,6 +228,7 @@ class FakeSpice:
     spice_paths: list[tuple[str, str]] = field(default_factory=list)
     ckgp: list[tuple[int, float, float, str]] = field(default_factory=list)
     missing: set[float] = field(default_factory=set)
+    ckgp_errors: dict[float, Exception] = field(default_factory=dict)
     pxform: list[tuple[str, str]] = field(default_factory=list)
     spkcov: list[tuple[str, int]] = field(default_factory=list)
     spice_frames: list[str] = field(default_factory=list)
@@ -283,6 +286,8 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
         fake.ckgp.append((inst, ticks, tol, ref))
         if ticks in fake.missing:
             raise OSError('SPICE(CKINSUFFDATA) -- ckgp -- insufficient C kernel data')
+        if ticks in fake.ckgp_errors:
+            raise fake.ckgp_errors[ticks]
         return (record_matrix(ticks), ticks)
 
     def spkcov(filespec: str, naif_id: int) -> types.SimpleNamespace:

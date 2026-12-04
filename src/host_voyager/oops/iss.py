@@ -382,8 +382,8 @@ class VoyagerISS(oops.Host):
                 Also if the array of the image file does not have the shape that the
                 label describes, or the shape of the field of view: 1000x1000 for a GEOMED
                 product and 800x800 for any other.
-            oops.host.PdsHostError: If the PDS3 label cannot be parsed or lacks an IMAGE
-                pointer.
+            oops.host.PdsHostError: If the PDS3 label cannot be parsed, lacks an IMAGE
+                pointer, or, unless `astrometry` is True, lacks an IMAGE object.
             oops.host.VicarHostError: If the VICAR file cannot be read: its header cannot
                 be parsed, its data are cut short, or its image has more than one band.
             oops.host.WrongHostError: If the file is not a Voyager ISS image or label.
@@ -474,8 +474,8 @@ class VoyagerISS(oops.Host):
         Raises:
             oops.host.HostFormatError: If the array of the image file does not have the
                 shape that the label describes.
-            oops.host.PdsHostError: If the label cannot be parsed or lacks an IMAGE
-                pointer.
+            oops.host.PdsHostError: If the label cannot be parsed, lacks an IMAGE pointer,
+                or, unless `astrometry` is True, lacks an IMAGE object.
             oops.host.VicarHostError: If the VICAR file cannot be read, or its image has
                 more than one band.
             oops.host.WrongHostError: If the file is not a Voyager ISS image or label.
@@ -487,6 +487,9 @@ class VoyagerISS(oops.Host):
         label_path = None
         if isinstance(fileinfo, (VicarLabel, VicarImage)):
             image_path = FCPath(fileinfo.filepath)
+            if not VoyagerISS._detect_in_vicar(fileinfo):
+                raise oops.host.WrongHostError(f'not a Voyager ISS VICAR file: '
+                                               f'{image_path}')
             header = fileinfo
             # A VicarLabel holds no array, so a full read takes it from the file
             if not astrometry and not isinstance(fileinfo, VicarImage):
@@ -501,6 +504,9 @@ class VoyagerISS(oops.Host):
                 if '^IMAGE' not in label:
                     raise oops.host.PdsHostError(f'Voyager ISS label {path} has no '
                                                  '^IMAGE pointer')
+                if not astrometry and 'IMAGE' not in label:
+                    raise oops.host.PdsHostError(f'Voyager ISS label {path} has no '
+                                                 'IMAGE object')
                 image_path = path.parent / label['^IMAGE']
                 header = None if astrometry else VoyagerISS._read_vicar(image_path,
                                                                         astrometry=False)
@@ -1084,16 +1090,23 @@ class VoyagerISS(oops.Host):
             unregistered Cmatrix relative to J2000 built from that record and the fixed
             rotation from the scan platform to the camera. Otherwise, the camera's
             SpiceFrame and False; using it raises the error of SPICE.
+
+        Raises:
+            OSError | RuntimeError: If SPICE cannot look up the record for a reason other
+                than a missing record, such as SPICE(NOLOADEDFILES) when no C kernel is
+                loaded. The type depends on the error action of cspyce.
         """
 
         camera_frame = f'VG{vgr}_ISS{camera[0]}A'
         ticks = _Voyager.sclk_ticks(vgr, count)
         if ticks is not None:
+            # cspyce raises OSError or RuntimeError, depending on its error action
             try:
                 (j2000_to_platform, _) = cspyce.ckgp(_SCAN_PLATFORM_ID[vgr], ticks,
                                                      _TICK_TOLERANCE, 'J2000')
-            except OSError:     # SPICE(CKINSUFFDATA): no record at this count
-                pass
+            except (OSError, RuntimeError) as err:
+                if 'SPICE(CKINSUFFDATA)' not in str(err):
+                    raise
             else:
                 platform_to_camera = cspyce.pxform(f'VG{vgr}_SCAN_PLATFORM', camera_frame,
                                                    0.)
@@ -1110,7 +1123,10 @@ class VoyagerISS(oops.Host):
     def _detect_in_pds3(label):
         """True if the given parsed PDS3 label describes this host's data."""
 
-        return (label.get('INSTRUMENT_HOST_NAME', '').startswith('VOYAGER')
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names
+        host = label.get('INSTRUMENT_HOST_NAME', '')
+        return (isinstance(host, str) and host.startswith('VOYAGER')
                 and label.get('INSTRUMENT_ID', '') in ('ISSN', 'ISSW'))
 
     @staticmethod

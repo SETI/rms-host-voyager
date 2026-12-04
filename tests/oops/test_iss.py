@@ -151,8 +151,10 @@ def test_package_exposes_host(module: Any) -> None:
     ({'INSTRUMENT_HOST_NAME': 'VOYAGER 1', 'INSTRUMENT_ID': 'PPS'}, False),
     ({'INSTRUMENT_HOST_NAME': 'GALILEO ORBITER', 'INSTRUMENT_ID': 'ISSN'}, False),
     ({'SPACECRAFT_NAME': 'VOYAGER 1', 'INSTRUMENT_ID': 'ISSN'}, False),
-], ids=['voyager-iss', 'other-instrument', 'other-mission', 'spacecraft-name'])
-def test_detect_in_pds3(label: dict[str, str], expected: bool) -> None:
+    ({'INSTRUMENT_HOST_NAME': {'AAA', 'BBB'}, 'INSTRUMENT_ID': 'ISSN'}, False),
+], ids=['voyager-iss', 'other-instrument', 'other-mission', 'spacecraft-name',
+        'set-of-hosts'])
+def test_detect_in_pds3(label: dict[str, Any], expected: bool) -> None:
     """A label is Voyager ISS's if INSTRUMENT_HOST_NAME and INSTRUMENT_ID say so."""
 
     assert VoyagerISS._detect_in_pds3(label) is expected
@@ -328,6 +330,17 @@ def test_given_vicar_image(tmp_path: pathlib.Path) -> None:
     assert obs.basename == 'C3450201_RAW.IMG'
 
 
+@pytest.mark.parametrize('kind', [VicarImage, VicarLabel])
+def test_given_vicar_content_of_another_host(tmp_path: pathlib.Path,
+                                             kind: type[VicarLabel]) -> None:
+    """Parsed VICAR content without the Voyager ISS header lines is refused."""
+
+    path = write_image(tmp_path / 'C3450201_RAW.IMG', header={'LAB02': None})
+    with pytest.raises(oops.host.WrongHostError,
+                       match=f'^not a Voyager ISS VICAR file: {esc(path)}$'):
+        VoyagerISS.from_file(kind(path, strict=False))
+
+
 def test_given_vicar_label_for_astrometry(tmp_path: pathlib.Path) -> None:
     """A VicarLabel read for astrometry gives the header alone."""
 
@@ -398,6 +411,18 @@ def test_label_without_an_image_pointer(tmp_path: pathlib.Path) -> None:
     path = write_label(tmp_path / 'C3450201_RESLOC.LBL', None)
     with pytest.raises(oops.host.PdsHostError,
                        match=f'^Voyager ISS label {esc(path)} has no \\^IMAGE pointer$'):
+        VoyagerISS.from_file(path)
+
+
+def test_label_without_an_image_object(tmp_path: pathlib.Path) -> None:
+    """A full read of a label with an IMAGE pointer but no IMAGE object raises
+    PdsHostError naming it."""
+
+    (path, _) = write_product(tmp_path)
+    path.write_bytes(re.sub(rb'OBJECT = IMAGE.*END_OBJECT = IMAGE\r\n', b'',
+                            path.read_bytes(), flags=re.DOTALL))
+    with pytest.raises(oops.host.PdsHostError,
+                       match=f'^Voyager ISS label {esc(path)} has no IMAGE object$'):
         VoyagerISS.from_file(path)
 
 
@@ -787,6 +812,29 @@ def test_no_record_gives_the_camera_spice_frame(tmp_path: pathlib.Path,
     assert fake_spice.spice_frames == ['VG1_ISSNA']
     assert obs.spice_frame_is_frozen is False
     assert frame_matrix(obs) == pytest.approx(rotation(2, SPICE_FRAME_ANGLE))
+
+
+def test_no_record_under_the_runtime_error_action(tmp_path: pathlib.Path,
+                                                  fake_spice: FakeSpice) -> None:
+    """A missing record reported as RuntimeError, as cspyce does under its RUNTIME error
+    action, also gives the camera's SpiceFrame."""
+
+    ticks = fake_scencd(-31, f'2/{CLOCK_COUNT}')
+    fake_spice.ckgp_errors[ticks] = RuntimeError('SPICE(CKINSUFFDATA) -- ckgp')
+    obs = read_label(tmp_path, astrometry=True)
+    assert obs.spice_frame_is_frozen is False
+
+
+@pytest.mark.parametrize('error', [OSError, RuntimeError])
+def test_other_c_kernel_errors_are_raised(tmp_path: pathlib.Path, fake_spice: FakeSpice,
+                                          error: type[Exception]) -> None:
+    """A C-kernel error other than a missing record, such as no C kernel loaded, is
+    raised, under either error action of cspyce."""
+
+    ticks = fake_scencd(-31, f'2/{CLOCK_COUNT}')
+    fake_spice.ckgp_errors[ticks] = error('SPICE(NOLOADEDFILES) -- ckgp')
+    with pytest.raises(error, match=re.escape('SPICE(NOLOADEDFILES)')):
+        read_label(tmp_path, astrometry=True)
 
 
 def test_count_outside_the_imaging_periods_gives_the_spice_frame(
