@@ -91,6 +91,12 @@ These options are particular to the Voyager host:
     option adds appear in the metadata only if these options give ``sources=True``, as
     those that OOPS passes do.
 
+    Two cases are not supported. A set or sequence of times written with spaces
+    instead of commas, which only the loose method accepts, makes the read fail.
+    And a :class:`~pdsparser.Pds3Label` given without its source text is parsed
+    again with these options, so one parsed with other options, such as
+    ``first_suffix=False`` for a label that repeats a time keyword, can fail too.
+
 ``astrometry``
     True for an astrometry read, as described above.
 
