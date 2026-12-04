@@ -179,8 +179,10 @@ def test_detect_in_index() -> None:
 @pytest.mark.parametrize(('row', 'expected'), [
     ({'INSTRUMENT_HOST_NAME': 'VOYAGER 1', 'INSTRUMENT_NAME': 'WIDE ANGLE CAMERA'}, True),
     ({'INSTRUMENT_HOST_NAME': 'VOYAGER 1', 'INSTRUMENT_NAME': 'PPS'}, False),
-], ids=['voyager-iss', 'other-instrument'])
-def test_detect_in_row(row: dict[str, str], expected: bool) -> None:
+    ({'INSTRUMENT_HOST_NAME': {'AAA'}, 'INSTRUMENT_NAME': 'WIDE ANGLE CAMERA'}, False),
+    ({'INSTRUMENT_HOST_NAME': 'VOYAGER 1', 'INSTRUMENT_NAME': 7}, False),
+], ids=['voyager-iss', 'other-instrument', 'set-of-hosts', 'number-for-name'])
+def test_detect_in_row(row: dict[str, Any], expected: bool) -> None:
     """A row is Voyager ISS's if it names a Voyager camera."""
 
     assert VoyagerISS._detect_in_row(row) is expected

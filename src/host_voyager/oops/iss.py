@@ -1185,8 +1185,11 @@ class VoyagerISS(oops.Host):
     def _detect_in_row(row_dict):
         """True if the given row of an index file refers to this host/instrument."""
 
-        return (row_dict.get('INSTRUMENT_HOST_NAME', '').startswith('VOYAGER')
-                and row_dict.get('INSTRUMENT_NAME', '').endswith('ANGLE CAMERA'))
+        # A row that a caller passes in may hold values that are not strings
+        host = row_dict.get('INSTRUMENT_HOST_NAME', '')
+        name = row_dict.get('INSTRUMENT_NAME', '')
+        return (isinstance(host, str) and host.startswith('VOYAGER')
+                and isinstance(name, str) and name.endswith('ANGLE CAMERA'))
 
     ######################################################################################
     # Initialization
