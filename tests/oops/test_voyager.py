@@ -423,7 +423,10 @@ def times_as_text(*lines: str, parsed_with_sources: bool = True,
     ('T = ((1996-06-26, 1), (1997-001T00:00, 2))',
      [['1996-06-26', 1], ['1997-001T00:00', 2]]),
     ('T = {1996-06-26T08:46Z}', {'1996-06-26T08:46Z'}),
-], ids=['date-time', 'day-of-year', 'date', 'time', 'quoted', 'sequence', '2-D', 'set'])
+    ('T = (1996-06-26, 5 <KM/(S*S)>)', ['1996-06-26', 5]),
+    ('T = {1996-06-26, 5 <S>}', {'1996-06-26', (5, '<S>')}),
+], ids=['date-time', 'day-of-year', 'date', 'time', 'quoted', 'sequence', '2-D', 'set',
+        'unit-with-parentheses', 'set-with-a-unit'])
 def test_label_time_is_its_text(line: str, expected: Any) -> None:
     """Each kind of time, also in a sequence or set, is the text the label writes."""
 
@@ -472,5 +475,15 @@ def test_label_without_sources_is_parsed_again() -> None:
 
     label = times_as_text('T = 1996-06-26T08:46:04.890Z', parsed_with_sources=False)
     assert label['T'] == '1996-06-26T08:46:04.890Z'
+
+
+def test_label_without_sources_gives_the_sources_asked_for() -> None:
+    """A label parsed without sources gives the _source keys, in an OBJECT too, when
+    the options give sources=True."""
+
+    label = times_as_text('T = 1996-06-26', 'OBJECT = IMAGE', 'T = 1996-06-26T08:46:04Z',
+                          'END_OBJECT = IMAGE', parsed_with_sources=False, sources=True)
+    assert label['T_source'] == '1996-06-26'
+    assert label['IMAGE']['T_source'] == '1996-06-26T08:46:04Z'
 
 ##########################################################################################
