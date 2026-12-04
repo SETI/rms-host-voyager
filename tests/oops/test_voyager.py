@@ -11,9 +11,10 @@ import pytest
 import spicedb
 from conftest import CLOCK_COUNT, FakePrefix, FakeSpice, FakeSpiceDB, fake_scencd
 from oops.body import Body
+from pdsparser import Pds3Label
 
 from host_voyager.oops import _voyager
-from host_voyager.oops._voyager import TIMELINE, _Voyager
+from host_voyager.oops._voyager import TIMELINE, _Voyager, _label_dict
 
 ##########################################################################################
 # Mission timeline
@@ -396,5 +397,80 @@ def test_paths_are_registered_after_initialize() -> None:
 
     _Voyager.initialize()
     assert oops.Path.as_path('VOYAGER2').path_id == 'VOYAGER2'
+
+##########################################################################################
+# _label_dict()
+##########################################################################################
+
+
+def times_as_text(*lines: str, parsed_with_sources: bool = True,
+                  **options: Any) -> Any:
+    """_label_dict() of a label that holds `lines`, parsed strictly with sources unless
+    `parsed_with_sources` is False, under the call's PDS3 `options`."""
+
+    text = '\n'.join(['PDS_VERSION_ID = PDS3', *lines, 'END', ''])
+    label = Pds3Label(text, method='strict', sources=parsed_with_sources)
+    return _label_dict(label, {'method': 'strict', **options})
+
+
+@pytest.mark.parametrize(('line', 'expected'), [
+    ('T = 1996-06-26T08:46:04.890Z', '1996-06-26T08:46:04.890Z'),
+    ('T = 1996-178T08:46:04.89', '1996-178T08:46:04.89'),
+    ('T = 1996-06-26', '1996-06-26'),
+    ('T = 08:46:04', '08:46:04'),
+    ('T = "1996-06-26T08:46:04Z"', '1996-06-26T08:46:04Z'),
+    ('T = (1996-06-26T08:46Z, "a, (b)", 5 <S>)', ['1996-06-26T08:46Z', 'a, (b)', 5]),
+    ('T = ((1996-06-26, 1), (1997-001T00:00, 2))',
+     [['1996-06-26', 1], ['1997-001T00:00', 2]]),
+    ('T = {1996-06-26T08:46Z}', {'1996-06-26T08:46Z'}),
+], ids=['date-time', 'day-of-year', 'date', 'time', 'quoted', 'sequence', '2-D', 'set'])
+def test_label_time_is_its_text(line: str, expected: Any) -> None:
+    """Each kind of time, also in a sequence or set, is the text the label writes."""
+
+    assert times_as_text(line)['T'] == expected
+
+
+def test_label_set_list_gives_its_times_as_texts_in_order() -> None:
+    """The list beside a set gives the texts in the label's order."""
+
+    label = times_as_text('T = {1996-06-26, 1995-001}')
+    assert label['T_list'] == ['1996-06-26', '1995-001']
+
+
+def test_label_time_in_an_object_is_its_text() -> None:
+    """A time inside an OBJECT is the text the label writes."""
+
+    label = times_as_text('OBJECT = IMAGE', 'T = 1996-06-26T08:46:04Z',
+                          'END_OBJECT = IMAGE')
+    assert label['IMAGE']['T'] == '1996-06-26T08:46:04Z'
+
+
+@pytest.mark.parametrize(('key', 'expected'), [
+    ('T_fmt', '1996-06-26T08:46:04.890'), ('T_day', -1284), ('T_sec', 31564.89),
+])
+def test_label_time_keeps_the_parser_keys(key: str, expected: Any) -> None:
+    """The parser's _fmt, _day and _sec keys beside a time are kept."""
+
+    assert times_as_text('T = 1996-06-26T08:46:04.890Z')[key] == expected
+
+
+def test_label_sources_are_left_out_by_default() -> None:
+    """The _source keys are left out unless the options ask for them."""
+
+    assert 'T_source' not in times_as_text('T = 1996-06-26T08:46:04.890Z')
+
+
+def test_label_sources_are_kept_when_asked_for() -> None:
+    """The _source keys are kept when the options give sources=True."""
+
+    label = times_as_text('T = 1996-06-26T08:46:04.890Z', sources=True)
+    assert label['T_source'] == '1996-06-26T08:46:04.890Z'
+
+
+def test_label_without_sources_is_parsed_again() -> None:
+    """A label parsed without sources is parsed again for the text of its times."""
+
+    label = times_as_text('T = 1996-06-26T08:46:04.890Z', parsed_with_sources=False)
+    assert label['T'] == '1996-06-26T08:46:04.890Z'
 
 ##########################################################################################

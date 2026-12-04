@@ -19,7 +19,7 @@ from filecache import FCPath
 from vicar     import VicarImage, VicarLabel
 
 import oops
-from ._voyager import _Voyager
+from ._voyager import _Voyager, _label_dict
 
 __all__ = ['VoyagerISS']
 
@@ -68,6 +68,10 @@ _SUPPLEMENT_NAMES = (('_raw_image_index', '_supplemental_index'),
 # quoted EDIT_MODE_ID "1:32" as a time on 472 raw images. No label needs a correction of
 # its text, so the host keeps the default _correct_label_text().
 _PDS3_DEFAULTS = {'method': 'strict'}
+
+# The PDS3 parser option that every product label is parsed with, whatever the caller's
+# options: the source text of each value, which gives each time as the label writes it
+_PDS3_SOURCES = {'sources': True}
 
 # Target name as found in a PDS label or index -> the oops body name
 _TARGET_NAME_REPAIRS = {
@@ -125,8 +129,8 @@ _TARGET_STARS = {
 _LAB02_SPACECRAFT = re.compile(r'^\s*VGR-(?P<vgr>[12])\s')
 _LAB02_FDS        = re.compile(r'\sFDS\s+(?P<hours>\d{5})\.(?P<minutes>[0-5]\d)\s')
 _LAB02_PICNO      = re.compile(r'\sPICNO\s+(?P<picno>(?!0000)\d{4}[A-Z]\d[+-]\d{3})\s')
-_LAB02_SCET       = re.compile(r'\sSCET\s+(?P<year>\d\d)\.(?P<doy>\d{3})\s+'
-                               r'(?P<hms>\d\d:\d\d:\d\d)\s')
+_LAB02_SCET       = re.compile(r'\sSCET\s+(?P<time>(?P<year>\d\d)\.(?P<doy>\d{3})'
+                               r'\s+(?P<hms>\d\d:\d\d:\d\d))\s')
 _LAB03_CAMERA     = re.compile(r'^\s*(?P<camera>[NW])A CAMERA\s')
 _LAB03_EXPOSURE   = re.compile(r'\sEXP\s+(?P<exp>\d+\.?\d*)\s+MSEC\s')
 _LAB03_FILTER     = re.compile(r'\sFILT\s+(?P<number>\d)\((?P<name>[^)]*\S[^)]*)\)')
@@ -143,6 +147,9 @@ _CONVERTED_HEADER_LINES = ('LAB02', 'LAB03', 'LAB05')
 # such as "SCET 08.272 77:05:04" is rejected by its year or its time of day.
 _HEADER_YEARS = range(77, 100)
 _HEADER_CENTURY = 1900
+
+# A SCET time as the header writes it and `dict` gives it, as in "80.303 05:57:22"
+_HEADER_TIME = re.compile(r'(?P<year>\d\d)\.(?P<doy>\d{3})\s+(?P<hms>\d\d:\d\d:\d\d)')
 
 # The name of a Voyager image file begins with "C" and its FDS count, as in C3450201_RAW
 # for FDS 34502.01
@@ -208,16 +215,17 @@ def _filter_name(text):
 
 
 def _header_time(match):
-    """The time of a SCET field of a VICAR header.
+    """The time of a SCET field of a VICAR header, as the header writes it.
 
     Parameters:
-        match (re.Match | None): The match of the field, with groups "year", "doy" and
-            "hms"; None if the field did not match, as when it is filled with asterisks.
+        match (re.Match | None): The match of the field, with groups "time", "year",
+            "doy" and "hms"; None if the field did not match, as when it is filled with
+            asterisks.
 
     Returns:
-        datetime.datetime | None: The time, the type in which the PDS3 label parser gives
-        a label's time; None if there is no match or it is not a valid time in the years
-        of the mission.
+        str | None: The text of the time, a two-digit year, the day of the year and the
+        time of day, such as "80.303 05:57:22"; None if there is no match or it is not a
+        valid time in the years of the mission.
     """
 
     if match is None or int(match['year']) not in _HEADER_YEARS:
@@ -230,7 +238,24 @@ def _header_time(match):
         return None
     if time.year != year:   # day 366 of a common year rolls into the next
         return None
-    return time
+    return match['time']
+
+
+def _iso_time(text):
+    """A time of a label, an index row or a VICAR header in an ISO form.
+
+    Parameters:
+        text (str): The time as the label, the row or the header writes it.
+
+    Returns:
+        str: `text` itself, unless it is a time as the VICAR header writes it, such as
+        "80.303 05:57:22", which is given as "1980-303T05:57:22".
+    """
+
+    match = _HEADER_TIME.fullmatch(text)
+    if match is None:
+        return text
+    return f'{_HEADER_CENTURY + int(match["year"])}-{match["doy"]}T{match["hms"]}'
 
 
 class VoyagerISS(oops.Host):
@@ -288,7 +313,10 @@ class VoyagerISS(oops.Host):
                 the planet of the encounter.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser. The
-                method is "strict" unless they name another.
+                method is "strict" unless they name another. The label is always read
+                with ``sources=True``, for the text of each time, but its "_source"
+                entries appear in `label_dict` and `dict` only if these options give
+                ``sources=True``, as those of :meth:`oops.host.Host.from_file` do.
             astrometry (bool, optional): True to specify that the returned Observation
                 will only be used for timing and astrometry. In this case, no data array
                 is read and returned in the Observation.
@@ -348,9 +376,12 @@ class VoyagerISS(oops.Host):
               INSTRUMENT_HOST_NAME, INSTRUMENT_ID, IMAGE_NUMBER,
               SPACECRAFT_CLOCK_STOP_COUNT, IMAGE_ID, IMAGE_TIME, STOP_TIME,
               EXPOSURE_DURATION, FILTER_NAME, FILTER_NUMBER and TARGET_NAME, with the
-              types and spellings that a label gives them, such as a
-              :class:`datetime.datetime` for a time and seconds for the exposure, and
-              PRODUCT_TYPE comes from the processing tasks of the header. A field of the
+              types and spellings that a label gives them, such as seconds for the
+              exposure, and PRODUCT_TYPE comes from the processing tasks of the header.
+              IMAGE_TIME and STOP_TIME are both the text of the header's SCET field, a
+              two-digit year, the day of the year and the time of day, such as
+              "80.303 05:57:22". A time from the label is the text that the label
+              writes, such as "1980-10-30T23:32:34.00". A field of the
               header filled with asterisks, a placeholder or garbage is left out. The
               three lines appear in `dict` only as these items; every other key of the
               header and of the label is kept under its own name. Where both give an
@@ -359,7 +390,8 @@ class VoyagerISS(oops.Host):
               :func:`oops.host.is_pds3_null` defines it, is left out, also inside an
               OBJECT of the label.
             - `label_dict` is the PDS3 label as :meth:`~pdsparser.Pds3Label.as_dict`
-              gives it, present only when the label was read.
+              gives it, with each time as the text that the label writes, present only
+              when the label was read.
             - `header_dict` is the VICAR header as :meth:`~vicar.VicarLabel.as_dict`
               gives it, present only when the image file was read.
             - `data` is the image array, unless `astrometry` is True.
@@ -397,7 +429,9 @@ class VoyagerISS(oops.Host):
 
         files = VoyagerISS._read_files(fileinfo, astrometry=astrometry,
                                        pds3_options=pds3_options)
-        label_dict = None if files.label is None else files.label.as_dict()
+        label_dict = (None if files.label is None
+                      else _label_dict(files.label,
+                                       _PDS3_DEFAULTS | (pds3_options or {})))
         header_dict = None if files.header is None else files.header.as_dict()
         dict_ = VoyagerISS._merge(label_dict, files.header)
 
@@ -500,7 +534,8 @@ class VoyagerISS(oops.Host):
                 label_path = path
                 label = VoyagerISS._read_fileinfo(path, formats='P',
                                                   pds3_options=(_PDS3_DEFAULTS
-                                                                | (pds3_options or {})))
+                                                                | (pds3_options or {})
+                                                                | _PDS3_SOURCES))
                 if '^IMAGE' not in label:
                     raise oops.host.PdsHostError(f'Voyager ISS label {path} has no '
                                                  '^IMAGE pointer')
@@ -613,8 +648,9 @@ class VoyagerISS(oops.Host):
             dict[str, Any]: The items that the header gives: INSTRUMENT_HOST_NAME,
             INSTRUMENT_ID, PRODUCT_TYPE, IMAGE_NUMBER, SPACECRAFT_CLOCK_STOP_COUNT,
             IMAGE_ID, IMAGE_TIME, STOP_TIME, EXPOSURE_DURATION, FILTER_NAME,
-            FILTER_NUMBER and TARGET_NAME. An item whose field is missing, filled with
-            asterisks, a placeholder or garbage is left out.
+            FILTER_NUMBER and TARGET_NAME. IMAGE_TIME and STOP_TIME are the text of the
+            SCET field, such as "80.303 05:57:22". An item whose field is missing,
+            filled with asterisks, a placeholder or garbage is left out.
         """
 
         dict_ = header.as_dict()
@@ -1047,7 +1083,8 @@ class VoyagerISS(oops.Host):
         reads of an image file alone whose header lacks a valid time, and the 11 headers
         with FDS 00000.00. The count's time is a median of 0.9 s after STOP_TIME on the
         76,635 raw images that give both, but whole FDS minutes later for some and up to
-        7,625 s earlier for a few.
+        7,625 s earlier for a few. A time is read from its text, which
+        :func:`_iso_time` gives in an ISO form.
 
         Parameters:
             items (dict[str, Any]): The metadata or the values of a row.
@@ -1065,7 +1102,7 @@ class VoyagerISS(oops.Host):
 
         for key in ('STOP_TIME', 'IMAGE_TIME'):
             if key in items:
-                return julian.tdb_from_tai(julian.tai_from_iso(items[key]))
+                return julian.tdb_from_tai(julian.tai_from_iso(_iso_time(items[key])))
 
         ticks = _Voyager.sclk_ticks(vgr, count)
         if ticks is None:

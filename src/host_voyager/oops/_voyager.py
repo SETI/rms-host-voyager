@@ -5,8 +5,12 @@
 the cameras imaged each planet, the kernels, and the Paths of the two spacecraft.
 
 :class:`_Voyager` holds them for :class:`~host_voyager.VoyagerISS`, which calls it to
-initialize the mission and to time its observations.
+initialize the mission and to time its observations. :func:`_label_dict` gives
+the times of a parsed PDS3 label as the text that the label writes.
 """
+
+import datetime as dt
+import re
 
 import julian
 import spicedb
@@ -14,6 +18,7 @@ import cspyce
 import oops
 
 from oops.body import Body
+from pdsparser import Pds3Label
 
 # The planetary encounters, each running from its start time until the next one begins.
 # Voyager 1 flew past Jupiter and Saturn, Voyager 2 past all four planets; the boundaries
@@ -332,5 +337,131 @@ class _Voyager:
                 inside.append(ticks)
 
         return inside[0] if len(inside) == 1 else None
+
+
+# The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
+# or the text between them
+_SOURCE_TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|[(){},]|[^"\'(){},]+')
+
+
+def _label_dict(label, options):
+    """The content of a parsed PDS3 label, every date and time as the label writes it.
+
+    Parameters:
+        label (Pds3Label): The parsed label. If it was parsed without the source text of
+            its values, its content is parsed again, with sources True and the method
+            and first_suffix of `options`, for that text.
+        options (dict[str, Any]): The PDS3 options of the call, with the method.
+
+    Returns:
+        dict[str, Any]: The label as a dictionary, as the parser gives it, except that
+        every value that the parser gives as a :class:`datetime.date`,
+        :class:`datetime.time` or :class:`datetime.datetime`, at any depth and in a list
+        or a set too, is the text that the label writes for it, character for
+        character, such as "1996-06-03T17:05:38.015Z". A quoted time is the text inside
+        its quotes. The "_source" entries are left out unless `options` gives sources
+        True; the parser's "_fmt", "_day" and "_sec" entries beside a time are kept.
+    """
+
+    sourced = label.dict
+    if not any(key.endswith('_source') for key in sourced):
+        sourced = Pds3Label(label.content, method=options['method'], sources=True,
+                            first_suffix=options.get('first_suffix', True)).dict
+    return _with_source_times(label.as_dict(), sourced,
+                              keep=options.get('sources', False))
+
+
+def _with_source_times(dict_, sourced, *, keep):
+    """A dictionary of a PDS3 label with its dates and times as the label writes them.
+
+    Parameters:
+        dict_ (dict[str, Any]): The dictionary, or that of one object or group of it. It
+            is not modified.
+        sourced (dict[str, Any]): The same part of the label, parsed with sources True.
+        keep (bool): True to keep the "_source" entries of `dict_`.
+
+    Returns:
+        dict[str, Any]: A copy of `dict_` in which each value that holds a date or a time
+        has it as the text of the "_source" entry of its key, and of the key without
+        "_list" for the list beside a set.
+    """
+
+    result = {}
+    for (key, value) in dict_.items():
+        if key.endswith('_source') and not keep:
+            continue
+        if isinstance(value, dict):
+            value = _with_source_times(value, sourced[key], keep=keep)
+        elif _has_time(value):
+            name = key[:-5] if key.endswith('_list') and isinstance(value, list) else key
+            text = sourced[name + '_source']
+            if isinstance(value, (list, set)):
+                text = _source_items(text)
+            if isinstance(value, set):
+                value = set(_source_value(dict_[key + '_list'], text))
+            else:
+                value = _source_value(value, text)
+        result[key] = value
+    return result
+
+
+def _has_time(value):
+    """True if a value of a parsed PDS3 label is a date or a time, or holds one.
+
+    Parameters:
+        value (Any): The value.
+
+    Returns:
+        bool: True for a :class:`datetime.date`, :class:`datetime.time` or
+        :class:`datetime.datetime`, or a list or set that holds one at any depth.
+    """
+
+    if isinstance(value, (list, set)):
+        return any(_has_time(item) for item in value)
+    return isinstance(value, (dt.date, dt.time))
+
+
+def _source_items(text):
+    """The source text of each element of a PDS3 sequence or set.
+
+    Parameters:
+        text (str): The source text of the sequence or set, as the parser gives it, such
+            as "(2005-001T00:00:00, 2005-002T00:00:00)".
+
+    Returns:
+        list: The text of each element, without surrounding blanks; a list of them for
+        each inner sequence of a 2-D sequence.
+    """
+
+    stack = [[]]
+    for token in _SOURCE_TOKEN.findall(text):
+        if token in {'(', '{'}:
+            stack.append([])
+        elif token in {')', '}'}:
+            items = stack.pop()
+            stack[-1].append(items)
+        elif token != ',' and token.strip():
+            stack[-1].append(token.strip())
+    return stack[0][0]
+
+
+def _source_value(value, source):
+    """A value of a parsed PDS3 label with each date and time in it as its source text.
+
+    Parameters:
+        value (Any): The value, or a list of values, at any depth.
+        source (str | list): The source text of the value, or that of each element of
+            the list, as :func:`_source_items` gives them.
+
+    Returns:
+        Any: The value with each date and time replaced by its source text.
+    """
+
+    if isinstance(value, list):
+        return [_source_value(item, text) for (item, text) in zip(value, source,
+                                                                  strict=True)]
+    if isinstance(value, (dt.date, dt.time)):
+        return source
+    return value
 
 ##########################################################################################

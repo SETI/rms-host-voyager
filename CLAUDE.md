@@ -76,6 +76,13 @@ stubs described below.
   bands, an array whose shape differs from its label, and an array whose shape differs
   from the host's FOV (checked in `_make_snapshot()`). Index and supplement rows get no
   checks.
+- No value in `dict`, `label_dict` or `header_dict` is a `datetime`. Product labels are
+  parsed with `sources=True` (`_PDS3_SOURCES`) and `_voyager._label_dict()` gives each
+  label time as its exact `_source` text (the same approach as rms-host-cassini's
+  `_label_dict`; the `_source` entries are dropped unless the caller's `pds3_options`
+  give `sources=True`). The header's SCET is its own text, such as "80.303 05:57:22",
+  for both IMAGE_TIME and STOP_TIME; `_iso_time()` turns that form into an ISO time for
+  `_tstop()`.
 - `_merge()` merges the two labels: the PDS3 label wins every item, and the header fills
   in only where the label lacks an item or gives a PDS3 null text. Its docstring gives
   the evidence and cites the label-differences issue. Null texts are dropped from `dict`

@@ -20,13 +20,14 @@ Merging the two labels
 
 The VICAR header of a Voyager image gives most of its values as fixed-width text lines.
 The host reads each field of these lines and gives it under the PDS3 name, with the
-type and spelling that the PDS3 label gives it:
+type and spelling that the PDS3 label gives it, except for the times, which keep the
+header's text:
 
 - ``LAB02`` gives the spacecraft as ``INSTRUMENT_HOST_NAME``, the FDS count as
   ``IMAGE_NUMBER`` and ``SPACECRAFT_CLOCK_STOP_COUNT``, the picture number as
-  ``IMAGE_ID``, and the spacecraft event time as ``IMAGE_TIME`` and ``STOP_TIME``. The
-  times are :class:`datetime.datetime` objects, as the label parser gives a label's
-  times.
+  ``IMAGE_ID``, and the spacecraft event time as ``IMAGE_TIME`` and ``STOP_TIME``.
+  Each time is the text of the header's field as it is written there, a two-digit year,
+  the day of the year, and the time of day, such as ``80.303 05:57:22``.
 - ``LAB03`` gives the camera as ``INSTRUMENT_ID``, the exposure as
   ``EXPOSURE_DURATION`` (in seconds, from the header's milliseconds), and the filter as
   ``FILTER_NAME`` and ``FILTER_NUMBER``.
@@ -102,12 +103,19 @@ Three subfields hold the metadata as dictionaries:
 
 ``dict``
     The merged metadata: every item of either label read, under the PDS3 name where the
-    host converts it, and under its own name otherwise.
+    host converts it, and under its own name otherwise. A time is a string: the text
+    that the PDS3 label writes, such as ``1980-10-30T23:32:34.00``, or the text of the
+    header's field, as described above.
 
 ``label_dict``
-    The PDS3 label exactly as the label parser gives it, present only when the label was
-    read. It keeps the entries that the parser adds beside each keyword, such as
-    ``STOP_TIME_fmt``, and every missing value as the label writes it.
+    The PDS3 label as the label parser gives it, present only when the label was read,
+    except that each time is a string, the text that the label writes, such as
+    ``1980-10-30T23:32:34.00``. It keeps the entries that the parser adds beside a time,
+    ``STOP_TIME_fmt``, the time as the parser formats it, ``STOP_TIME_day``, the days
+    since January 1, 2000, and ``STOP_TIME_sec``, the seconds since the start of that
+    day, and every missing value as the label writes it. The ``STOP_TIME_source``
+    entries, the text of each value, are included only if ``pds3_options`` asks for
+    them with ``sources=True`` (see :doc:`user_guide_files`).
 
 ``header_dict``
     The VICAR header exactly as the VICAR parser gives it, present only when the image

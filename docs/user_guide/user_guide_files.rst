@@ -86,7 +86,10 @@ These options are particular to the Voyager host:
 
 ``pds3_options``
     Options for the PDS3 label parser. The method is strict unless the options name
-    another.
+    another. The host always parses a label with ``sources=True``, because it gives
+    each time as the text that the label writes, but the ``_source`` entries that this
+    option adds appear in the metadata only if these options give ``sources=True``, as
+    those that OOPS passes do.
 
 ``astrometry``
     True for an astrometry read, as described above.

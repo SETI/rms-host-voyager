@@ -3,7 +3,6 @@
 ##########################################################################################
 """Tests for the Voyager ISS host, host_voyager.oops.iss."""
 
-import datetime as dt
 import pathlib
 import re
 import shutil
@@ -28,7 +27,7 @@ import host_voyager.oops
 from host_voyager.oops.iss import VoyagerISS
 
 EXPOSURE = 1.92     # seconds
-SCET = dt.datetime(1980, 10, 29, 5, 57, 22)
+SCET = '80.303 05:57:22'
 
 # The tolerance of a comparison of times in seconds TDB, which are of order 1e9 s, so that
 # pytest.approx's default relative tolerance would allow hundreds of seconds
@@ -527,11 +526,12 @@ def test_label_is_parsed_strictly(tmp_path: pathlib.Path) -> None:
 
 
 def test_label_parse_method_can_be_chosen(tmp_path: pathlib.Path) -> None:
-    """pds3_options can name another method, which the label is then parsed with."""
+    """pds3_options can name another method, which the label is then parsed with; the
+    fast method reads the quoted EDIT_MODE_ID "1:32" as a time, given as its text."""
 
     obs = read_label(tmp_path, label={'EDIT_MODE_ID': '"1:32"'}, astrometry=True,
                      pds3_options={'method': 'fast'})
-    assert obs.dict['EDIT_MODE_ID'] == dt.time(1, 32)
+    assert obs.dict['EDIT_MODE_ID'] == '1:32'
 
 ##########################################################################################
 # from_file(): merged metadata
@@ -592,7 +592,7 @@ def test_header_keeps_day_366_of_a_leap_year() -> None:
     """Day 366 of 1980 is a valid time."""
 
     items = VoyagerISS._header_items(VicarLabel({'LAB02': lab02(scet='80.366 01:02:03')}))
-    assert items['STOP_TIME'] == dt.datetime(1980, 12, 31, 1, 2, 3)
+    assert items['STOP_TIME'] == '80.366 01:02:03'
 
 
 @pytest.mark.parametrize(('field', 'expected'), [
@@ -657,10 +657,26 @@ def test_merge_keeps_the_other_header_keys(tmp_path: pathlib.Path) -> None:
     assert 'LAB02' in obs.header_dict
 
 
-def test_header_time_has_the_label_type(tmp_path: pathlib.Path) -> None:
-    """A time from the header is a datetime, as the label parser gives a label's."""
+def test_header_time_is_its_text(tmp_path: pathlib.Path) -> None:
+    """A time from the header is the text of its SCET field."""
 
     assert read_image(tmp_path, astrometry=True).dict['STOP_TIME'] == SCET
+
+
+def test_label_time_is_its_text(tmp_path: pathlib.Path) -> None:
+    """A time from the label is the text that the label writes, in dict and label_dict."""
+
+    obs = read_label(tmp_path, label={'STOP_TIME': '1980-303T05:57:22.5Z'},
+                     astrometry=True)
+    assert obs.dict['STOP_TIME'] == '1980-303T05:57:22.5Z'
+    assert obs.label_dict['STOP_TIME'] == '1980-303T05:57:22.5Z'
+
+
+def test_label_sources_are_kept_when_asked_for(tmp_path: pathlib.Path) -> None:
+    """pds3_options with sources=True keeps the _source keys in label_dict."""
+
+    obs = read_label(tmp_path, astrometry=True, pds3_options={'sources': True})
+    assert obs.label_dict['STOP_TIME_source'] == STOP_TIME
 
 ##########################################################################################
 # Time and exposure
@@ -683,6 +699,13 @@ def test_time_falls_back_to_image_time(tmp_path: pathlib.Path) -> None:
                                       'IMAGE_TIME': '1980-10-29T05:57:23.00'},
                      astrometry=True)
     assert obs.time[1] == pytest.approx(tdb('1980-10-29T05:57:23.00'), abs=TIME_TOLERANCE)
+
+
+def test_time_from_the_header_text(tmp_path: pathlib.Path) -> None:
+    """The header's SCET text gives the close of the shutter."""
+
+    obs = read_image(tmp_path, astrometry=True)
+    assert obs.time[1] == tdb('1980-10-29T05:57:22')
 
 
 def test_time_from_the_clock_count(tmp_path: pathlib.Path) -> None:
