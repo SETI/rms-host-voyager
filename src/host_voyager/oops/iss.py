@@ -806,6 +806,10 @@ class VoyagerISS(oops.Host):
             OSError: If the label of `filepath` cannot be read.
         """
 
+        # The keyword `filter` shadows the built-in on purpose: it is the public
+        # keyword of from_index in oops and in every host, and the built-in is not
+        # used here.
+
         VoyagerISS.initialize()
 
         # The supplement is optional, because rows load without it, but one named
