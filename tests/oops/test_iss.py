@@ -418,7 +418,8 @@ def test_label_without_an_image_object(tmp_path: pathlib.Path) -> None:
     PdsHostError naming it."""
 
     (path, _) = write_product(tmp_path)
-    path.write_bytes(re.sub(rb'OBJECT = IMAGE.*END_OBJECT = IMAGE\r\n', b'',
+    # The label's line ends depend on the platform's text mode, so any run of them goes
+    path.write_bytes(re.sub(rb'OBJECT = IMAGE.*END_OBJECT = IMAGE[\r\n]+', b'',
                             path.read_bytes(), flags=re.DOTALL))
     with pytest.raises(oops.host.PdsHostError,
                        match=f'^Voyager ISS label {esc(path)} has no IMAGE object$'):
