@@ -115,7 +115,7 @@ exclude_lines = [
   "def __repr__",
   "raise NotImplementedError",
 ]
-fail_under = 65
+fail_under = 100
 
 [tool.mypy]
 strict = true
