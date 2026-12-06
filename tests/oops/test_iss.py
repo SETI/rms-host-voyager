@@ -272,6 +272,24 @@ def test_label_sources(tmp_path: pathlib.Path) -> None:
     assert obs.header_dict['LAB02'] == HEADER_LINES['LAB02']
 
 
+def test_label_dict_has_no_none(tmp_path: pathlib.Path) -> None:
+    """A parsed label's END, whose value is None, is left out of label_dict and dict."""
+
+    obs = read_label(tmp_path)
+    assert 'END' not in obs.label_dict
+    assert 'END' not in obs.dict
+
+
+def test_repeated_header_keywords(tmp_path: pathlib.Path) -> None:
+    """A keyword repeated in the header is in dict once, by name, with its first value."""
+
+    obs = read_image(tmp_path, tasks=('RESSAR77', 'FICOR77'), astrometry=True)
+    assert not [key for key in obs.dict if not isinstance(key, str)]
+    assert obs.dict['TASK'] == obs.header_dict['TASK', 0]
+    assert obs.dict['USER'] == obs.header_dict['USER', 0]
+    assert obs.dict['DAT_TIM'] == obs.header_dict['DAT_TIM', 0]
+
+
 def test_label_path_attributes(tmp_path: pathlib.Path) -> None:
     """Given a label, the file subfields name the image file, and the label's name it."""
 

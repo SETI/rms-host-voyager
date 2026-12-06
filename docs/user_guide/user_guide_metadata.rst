@@ -105,7 +105,9 @@ Three subfields hold the metadata as dictionaries:
     The merged metadata: every item of either label read, under the PDS3 name where the
     host converts it, and under its own name otherwise. A time is a string: the text
     that the PDS3 label writes, such as ``1980-10-30T23:32:34.00``, or the text of the
-    header's field, as described above.
+    header's field, as described above. A parameter of the VICAR header that occurs more
+    than once, such as the ``TASK`` of each step of the processing history, appears once,
+    under its plain name, with its first value.
 
 ``label_dict``
     The PDS3 label as the label parser gives it, present only when the label was read,
@@ -113,7 +115,8 @@ Three subfields hold the metadata as dictionaries:
     ``1980-10-30T23:32:34.00``. It keeps the entries that the parser adds beside a time,
     ``STOP_TIME_fmt``, the time as the parser formats it, ``STOP_TIME_day``, the days
     since January 1, 2000, and ``STOP_TIME_sec``, the seconds since the start of that
-    day, and every missing value as the label writes it. The ``STOP_TIME_source``
+    day, and every missing value as the label writes it, except that a key whose value
+    is None, such as the label's ``END``, is left out. The ``STOP_TIME_source``
     entries, the text of each value, are included only if ``pds3_options`` asks for
     them with ``sources=True`` (see :doc:`user_guide_files`).
 

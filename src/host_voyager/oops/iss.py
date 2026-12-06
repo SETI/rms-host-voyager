@@ -181,20 +181,37 @@ _Files = collections.namedtuple('_Files', ['label', 'header', 'data', 'image_pat
                                            'label_path'])
 
 
+def _without_nones(dict_):
+    """A copy of a dictionary without the keys whose values are None.
+
+    Parameters:
+        dict_ (dict): A dictionary from a PDS3 label.
+
+    Returns:
+        dict: A copy without every key whose value is None, such as the END of a parsed
+        label. A value that is itself a dictionary, such as the IMAGE object of a label,
+        is copied the same way.
+    """
+
+    return {key: _without_nones(value) if isinstance(value, dict) else value
+            for (key, value) in dict_.items() if value is not None}
+
+
 def _without_nulls(dict_):
-    """A copy of a dictionary without the keys whose values are PDS3 null texts.
+    """A copy of a dictionary without the keys whose values are None or PDS3 null texts.
 
     Parameters:
         dict_ (dict): A dictionary from a PDS3 label or a VICAR header.
 
     Returns:
-        dict: A copy without every key whose value :func:`oops.host.is_pds3_null` accepts.
-        A value that is itself a dictionary, such as the IMAGE object of a label, is
-        copied the same way.
+        dict: A copy without every key whose value is None or one that
+        :func:`oops.host.is_pds3_null` accepts. A value that is itself a dictionary, such
+        as the IMAGE object of a label, is copied the same way.
     """
 
     return {key: _without_nulls(value) if isinstance(value, dict) else value
-            for (key, value) in dict_.items() if not oops.host.is_pds3_null(value)}
+            for (key, value) in dict_.items()
+            if value is not None and not oops.host.is_pds3_null(value)}
 
 
 def _filter_name(text):
@@ -430,8 +447,9 @@ class VoyagerISS(oops.Host):
         files = VoyagerISS._read_files(fileinfo, astrometry=astrometry,
                                        pds3_options=pds3_options)
         label_dict = (None if files.label is None
-                      else _label_dict(files.label,
-                                       _PDS3_DEFAULTS | (pds3_options or {})))
+                      else _without_nones(_label_dict(files.label,
+                                                      _PDS3_DEFAULTS
+                                                      | (pds3_options or {}))))
         header_dict = None if files.header is None else files.header.as_dict()
         dict_ = VoyagerISS._merge(label_dict, files.header)
 
@@ -629,7 +647,7 @@ class VoyagerISS(oops.Host):
         merged = {}
         if header is not None:
             merged = _without_nulls({key: value for (key, value)
-                                     in header.as_dict().items()
+                                     in header.as_dict(unique=False).items()
                                      if key not in _CONVERTED_HEADER_LINES})
             merged |= VoyagerISS._header_items(header)
         if label_dict is not None:
