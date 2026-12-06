@@ -42,10 +42,8 @@ The metadata come from whatever was read, as :doc:`user_guide_metadata` describe
 
 The host always reads the image array through the VICAR file, where the file's own
 header places it, and never at the record number in the label's ``^IMAGE`` pointer. Some
-labels give that number wrongly, so this keeps the array identical from either input.
-The labels of 208 of the 4,616 products of VGISS_7205 and 55 of the 3,776 of VGISS_7206
-point one record early, such as ``C2673426_GEOMED``, and that of ``C3489611_GEOMED``
-points one record late.
+labels give that number wrongly, one record early or one record late, so this keeps the
+array identical from either input.
 
 The labels are parsed with the strict method of the PDS3 label parser, which reads every
 label of the VGISS volumes. ``pds3_options`` can name another method.

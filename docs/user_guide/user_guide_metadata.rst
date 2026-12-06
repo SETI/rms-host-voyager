@@ -69,13 +69,13 @@ some moons, so these spellings become the label's names:
 Where both labels give an item, the PDS3 label's value is used, for every item and every
 image. Where the two disagree, the PDS3 label is almost always the one that is right.
 For some images the header's clock count is one or two FDS minutes late, its time is
-garbled or is to the second where the label's is to 1/100 s, it gives about 90 long
+garbled or is to the second where the label's is to 1/100 s, it gives some long
 exposures as 5 or 240 ms, and its eight-character target is less precise than the
 label's. The notes in some labels also record corrections of the camera, the filter, or
-the time that the header does not have. The label's own errors are small: about 800
-labels give the exposure cut to 0.01 s, and 137 of them give 0.0 s for an exposure under
-10 ms. A read of such a label gives a zero exposure, while a read of the image file alone
-gives the header's.
+the time that the header does not have. The label's own errors are small: some labels
+give the exposure cut to 0.01 s, and a few give 0.0 s for an exposure under 10 ms. A read
+of such a label gives a zero exposure, while a read of the image file alone gives the
+header's.
 
 Where the PDS3 label lacks an item, or gives a missing value for it, the header's value is
 used.

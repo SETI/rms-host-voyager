@@ -106,8 +106,7 @@ clock count, as :doc:`user_guide_geometry` describes. The camera comes from
 The labels of the raw image indexes give the ``EXPOSURE_DURATION`` column a width of 7
 bytes, while its format and the table itself give it 9. Read as the labels describe it,
 the column loses its last two digits, so an exposure of 0.0075 s reads as 0.0 s and
-gives a zero exposure. This holds for 1,597 of the 76,652 rows until the labels are
-corrected.
+gives a zero exposure. This holds until the labels are corrected.
 
 The subfields are those of an image read from its label (see
 :doc:`user_guide_metadata`), except ``data``, ``label_dict``, ``header_dict``, and

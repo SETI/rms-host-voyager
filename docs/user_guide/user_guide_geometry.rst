@@ -15,23 +15,21 @@ event time, also to the second.
 When no file read gives an exposure, the exposure is zero. A zero exposure, from any
 source, gives a Snapshot whose start and stop times are the same.
 
-A few images have no time in any file read: 17 raw images have none in their labels or
-index rows, 9 in VGISS_6101 and 8 in VGISS_6201, and the VICAR headers of 93 images lack
-a valid time. For these, the time is that of the image's spacecraft clock stop count:
+A few images have no time in any file read: some index rows give none, and the VICAR
+headers of some images lack a valid time. For these, the time is that of the image's spacecraft clock stop count:
 
 - The count is ``SPACECRAFT_CLOCK_STOP_COUNT``, else the FDS count ``IMAGE_NUMBER``, else
   the FDS count with which the name of the image file begins.
 - The FDS count recurs about every six years, so the count must be placed in one
   *partition* of the clock. The host uses the one partition in which the count falls
-  within the months when the spacecraft's cameras took the archived images.
+  within the months when the spacecraft's cameras took their images.
 - The SPICE clock kernel converts the count in that partition to a time at the
   spacecraft.
 
-For most images, the count's time comes about a second after ``STOP_TIME``. Of the
-76,635 raw images whose labels give both, 79% differ by 3 s or less. Most of the rest
-are later by whole FDS minutes of 48 s, and 12 are earlier, by up to about two hours for
-``C4201035``. A time taken from the count can therefore be off by minutes or more.
-:doc:`user_guide_appendix_pointing` gives the evidence.
+For most images, the count's time comes about a second after ``STOP_TIME``. Most of the
+rest are later by whole FDS minutes of 48 s, and a few are earlier, by up to about two
+hours. A time taken from the count can therefore be off by minutes or more.
+:doc:`user_guide_appendix_pointing` gives the reasons.
 
 Pointing
 ========
@@ -41,7 +39,7 @@ own clock stop count. The count can fall minutes after the shutter closed, so a 
 found by the image's time can belong to a neighboring image. The host therefore finds the
 record by the clock stop count, with a tolerance of 20 ticks (1.2 s), in the partition
 described above. The record is never found by the time.
-:doc:`user_guide_appendix_pointing` gives the evidence.
+:doc:`user_guide_appendix_pointing` gives the reasons.
 
 The default frame of an image is a fixed :class:`~oops.frame.Cmatrix` relative to J2000,
 built from that record and the rotation from the scan platform to the camera, and the
