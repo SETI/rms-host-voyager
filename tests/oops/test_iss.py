@@ -170,18 +170,10 @@ def test_detect_in_vicar(label: dict[str, str], expected: bool) -> None:
     assert VoyagerISS._detect_in_vicar(label) is expected
 
 
-@pytest.mark.parametrize(('label', 'expected'), [
-    ({'DATA_SET_ID': 'VG1/VG2-S-ISS-2/3/4/6-PROCESSED-V1.0'}, True),
-    ({'DATA_SET_ID': 'VG2-N-PWS-2-RDR-V1.0'}, False),
-    ({'DATA_SET_ID': 'CO-S-ISSNA/ISSWA-2-EDR-V1.0'}, False),
-    ({'DATA_SET_ID': {'AAA'}}, False),
-    ({}, False),
-], ids=['voyager-iss', 'voyager-other-instrument', 'other-mission', 'set-of-ids',
-        'no-id'])
-def test_detect_in_index(label: dict[str, Any], expected: bool) -> None:
-    """An index label is Voyager ISS's if its DATA_SET_ID names a Voyager ISS data set."""
+def test_detect_in_index() -> None:
+    """An index label cannot tell; the rows decide."""
 
-    assert VoyagerISS._detect_in_index(label) is expected
+    assert VoyagerISS._detect_in_index({'DATA_SET_ID': 'VG1/VG2-S-ISS-2/3/4/6'}) is None
 
 
 @pytest.mark.parametrize(('row', 'expected'), [
@@ -1285,7 +1277,7 @@ def test_from_index_unknown_keyword() -> None:
 
 
 def test_oops_host_from_index_dispatches() -> None:
-    """oops.Host.from_index identifies the host from the index label."""
+    """oops.Host.from_index identifies the host from the first row."""
 
     assert next(oops.Host.from_index(INDEX)).instrument == 'ISS'
 
