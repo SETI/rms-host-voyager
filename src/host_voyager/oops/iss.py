@@ -1193,11 +1193,17 @@ class VoyagerISS(oops.Host):
 
     @staticmethod
     def _detect_in_index(label):
-        """None, so that the host is identified from the rows by
-        :meth:`_detect_in_row`.
+        """True if the given index label refers to this host/instrument.
+
+        The DATA_SET_ID of every VGISS index label names the mission and the instrument,
+        as in "VG1/VG2-S-ISS-2/3/4/6-PROCESSED-V1.0", so the rows are not needed.
         """
 
-        return None
+        # Every registered host sees every label, and another mission's label may give a
+        # set of names
+        data_set = label.get('DATA_SET_ID', '')
+        return (isinstance(data_set, str) and data_set.startswith('VG')
+                and '-ISS-' in data_set)
 
     @staticmethod
     def _detect_in_row(row_dict):

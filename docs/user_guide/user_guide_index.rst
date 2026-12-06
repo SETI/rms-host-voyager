@@ -123,7 +123,7 @@ frame raises the SPICE error when it is used (see :doc:`user_guide_geometry`).
 Reading an index through oops.Host
 ==================================
 
-:meth:`oops.host.Host.from_index` recognizes a VGISS raw image index from its first row,
-which names a Voyager spacecraft and camera, and passes the index, with all of its other
+:meth:`oops.host.Host.from_index` recognizes a VGISS raw image index from the data set
+identifier in its label, which names a Voyager ISS data set, and passes the index, with all of its other
 arguments, to :meth:`~host_voyager.oops.iss.VoyagerISS.from_index`, so the two give the
 same Snapshots.
