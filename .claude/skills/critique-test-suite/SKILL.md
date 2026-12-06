@@ -63,7 +63,7 @@ Apply these criteria when reviewing each test file and each test case.
 ### 6. Parallel execution
 
 - **Isolation:** Tests must not depend on global state, shared mutable objects, or execution order. Note any use of module/class-level mutable state or singletons.
-- **Resources:** Note any shared files, caches, or external services that could cause flakiness under `pytest -n auto`.
+- **Resources:** Note any shared files, caches, or external services that could cause flakiness under `pytest -n 4 --dist=loadfile`.
 - **Database:** If the project uses a DB in tests, per-worker schema or transactional rollback should be used; note tests that commit data that could leak to other workers.
 
 ### 7. Mocking and dependency isolation

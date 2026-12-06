@@ -24,7 +24,7 @@ the same standard as the package they exercise.
 ## 2. Framework and Tooling
 
 - ALWAYS use `pytest`. Do not write `unittest.TestCase` classes for new tests.
-- ALWAYS use `pytest-cov` for coverage. `pytest-xdist` with `-n auto` should be
+- ALWAYS use `pytest-cov` for coverage. `pytest-xdist` with `-n 4 --dist=loadfile` should be
   used if possible for parallelism but serial test runs may be required if the
   code is not thread-safe. Declare appropriate options in the dev dependency
   group.

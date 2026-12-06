@@ -110,7 +110,7 @@ jobs:
       # The tests run without SPICE kernels or data files; see tests/oops/conftest.py.
       - name: Test with coverage
         run: |
-          python -m pytest --cov-report=xml
+          python -m pytest -n 4 --dist=loadfile --cov-report=xml
 
       - name: Print coverage report
         run: |

@@ -38,7 +38,7 @@ python -m flake8 --select=E12,E13 src tests
 # Type check (mypy on tests only; src/ is deliberately unannotated)
 MYPYPATH=src python -m mypy tests
 
-# Tests (pytest; use -n auto for parallel when tests are independent)
+# Tests (pytest; use -n 4 --dist=loadfile for parallel when tests are independent)
 python -m pytest tests -q
 
 # The two published stubs match the runtime API
