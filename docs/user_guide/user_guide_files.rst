@@ -13,15 +13,13 @@ product, the VICAR image file or its PDS3 label:
    snapshot = VoyagerISS.from_file('VGISS_6109/DATA/C34502XX/C3450201_GEOMED.IMG')
    snapshot = VoyagerISS.from_file('VGISS_6109/DATA/C34502XX/C3450201_GEOMED.LBL')
 
-A file whose name ends in ``.LBL``, in any case, is read as a PDS3 label, and any other
-file as a VICAR image file.
-
 What is read
 ============
 
-What the host reads depends on the file it is given and on the ``astrometry`` option.
-An astrometry read is for work that needs only the image's time and geometry, so it
-leaves the image array unread.
+A file whose name ends in ``.LBL``, in any case, is read as a PDS3 label, and any other
+file as a VICAR image file. What the host reads depends on the file it is given and on
+the ``astrometry`` option. An astrometry read is for work that needs only the image's
+time and geometry, so it leaves the image array unread.
 
 .. list-table::
    :header-rows: 1
@@ -64,15 +62,6 @@ label never gives ``image_abspath``, because it leaves the image file unread.
 on the local disk, when the label was read. A read of the image file alone gives
 neither.
 
-Reading through oops.Host
-=========================
-
-:meth:`oops.host.Host.from_file` recognizes a Voyager ISS image file or PDS3 label and
-passes it, with its other arguments, to
-:meth:`~host_voyager.oops.iss.VoyagerISS.from_file`. A label is passed as its path, and
-an image file as the VICAR image or header that OOPS read to recognize it, so the host
-reads neither file twice.
-
 Options
 =======
 
@@ -95,15 +84,15 @@ These options are particular to the Voyager host:
     again with these options, so one parsed with other options, such as
     ``first_suffix=False`` for a label that repeats a time keyword, can fail too.
 
-``astrometry``
-    True for an astrometry read, as described above.
-
 ``select``
     An image file holds one image, which the default, None, returns. Any other value is
     applied to a tuple holding that one Snapshot, as OOPS applies a selection to the
     observations of a file. The index 0 returns the Snapshot, a slice returns a tuple, an
     index out of range raises :exc:`~oops.OopsIndexError`, and a name raises
     :exc:`~oops.OopsValueError`.
+
+``astrometry``
+    True for an astrometry read, as described above.
 
 The standard OOPS overrides, ``target``, ``lightsource``, ``path``, ``frame``,
 ``cadence``, ``fov``, ``calibrations``, ``timeshift``, ``navigation``, ``tracker``, and
@@ -126,3 +115,12 @@ field of view and pass it as ``navigation``:
 
 Any other keyword, ``offset`` included, raises Python's :exc:`TypeError` for an
 unexpected keyword argument, so that a misspelled argument is not silently ignored.
+
+Reading a file through oops.Host
+================================
+
+:meth:`oops.host.Host.from_file` recognizes a Voyager ISS image file or PDS3 label and
+passes it, with its other arguments, to
+:meth:`~host_voyager.oops.iss.VoyagerISS.from_file`. A label is passed as its path, and
+an image file as the VICAR image or header that OOPS read to recognize it, so the host
+reads neither file twice.
