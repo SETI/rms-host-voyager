@@ -8,10 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Standards
 
-Tooling and conventions follow **rms-polymath**. `.claude/rules/*.md`, which were copied
-from it, are the authoritative coding, testing, documentation, dependency and environment
-standards. The repo layout, CI and scripts come from `rms-devenv/repo_template`, adapted
-as rms-polymath adapted them, by way of `rms-host-cassini` and `rms-host-galileo`. Model
+Tooling and conventions follow **rms-polymath**. `.claude/rules/*.md`, which follow
+it, are the authoritative coding, testing, documentation, dependency and environment
+standards. The repo layout, CI and scripts come from `rms-devenv/repo_template`, shared
+with `rms-host-cassini` and `rms-host-galileo`. Model
 changes to packaging, CI or scripts on rms-polymath's `pyproject.toml`, `.flake8`,
 `.github/workflows/` and `scripts/`, and keep them in step with the sibling hosts. The
 rules' references to the two published `.pyi` stubs and `stubtest` apply here to the
@@ -65,7 +65,7 @@ stubs described below.
   idempotent, and `from_file()` and `from_index()` call it. Kernels are furnished
   through `spicedb`; NAIF's merged cruise trajectories (`CRUISE_SPKS`) are furnished
   first, by fixed path, so that the encounter and planetary kernels take precedence.
-  When a cruise file is new, every SPK file furnished before them is reloaded file by
+  When a cruise file is not yet furnished, every SPK file furnished before them is reloaded file by
   file in `spicedb.FURNISHED_ABSPATHS` order, never through its spicedb records, which
   can name several files.
 - Every label and image file is read through `VoyagerISS._read_files()`. A label is
@@ -84,8 +84,8 @@ stubs described below.
   for both IMAGE_TIME and STOP_TIME; `_iso_time()` turns that form into an ISO time for
   `_tstop()`.
 - `_merge()` merges the two labels: the PDS3 label wins every item, and the header fills
-  in only where the label lacks an item or gives a PDS3 null text. Its docstring gives
-  the evidence and cites the label-differences issue. Null texts are dropped from `dict`
+  in only where the label lacks an item or gives a PDS3 null text. A comment in it explains
+  why the label wins and cites the label-differences issue. Null texts are dropped from `dict`
   (recursively), never from `label_dict` or `header_dict`, which are what the parsers
   give.
 - Never look Voyager ISS pointing up by time. The scan platform C kernels hold one record
