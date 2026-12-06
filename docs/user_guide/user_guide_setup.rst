@@ -73,8 +73,21 @@ The first call to :meth:`~host_voyager.oops.iss.VoyagerISS.from_file` or
 cameras' fields of view. To choose the bodies that OOPS defines, or to use only the
 kernels that existed before a given date, call
 :meth:`~host_voyager.oops.iss.VoyagerISS.initialize` before opening the first image.
-Its ``planets`` argument is one planet number, from 1 for Mercury to 9 for Pluto, or a
-sequence of them. This call defines only Saturn, planet 6, and its moons:
+All of its arguments are keywords:
+
+``planets``
+    One planet number, from 1 for Mercury to 9 for Pluto, or a sequence of them. OOPS
+    defines each planet named and its moons. None, the default, or 0 means all the
+    planets.
+
+``asof``
+    A date, as text. Only the SPICE kernels that existed before it are used. None, the
+    default, ignores the date.
+
+``irregulars``
+    True, the default, to define the irregular satellites too, False to leave them out.
+
+This call defines only Saturn, planet 6, and its moons:
 
 .. code-block:: python
 
@@ -87,6 +100,5 @@ Later calls to :meth:`~host_voyager.oops.iss.VoyagerISS.initialize` have no effe
 Image files and indexes
 =======================
 
-Each image file, PDS3 label, or index is passed by its path or URL, so the archive
-itself is found without an environment variable. A remote file is retrieved and cached
-when it is read.
+Each image file, PDS3 label, or index is passed by its path or URL, so no environment
+variable is needed to find it. A remote file is retrieved and cached when it is read.
