@@ -15,7 +15,6 @@ dependencies = [
   "rms-julian>=3.0.2",
   "rms-oops @ git+https://github.com/SETI/rms-oops.git@rf_261124_host_contract",
   "rms-pdsparser>=2.4.1",
-  "rms-pdstable>=1.2.0",
   "rms-vicar>=1.4.0",
 ]
 license = "Apache-2.0"
