@@ -302,7 +302,7 @@ class VoyagerISS(oops.Host):
 
     @staticmethod
     def from_file(fileinfo, *, return_all_planets=False, pds3_options=None,
-                  astrometry=False, select=None, target=None, lightsource=None,
+                  select=None, astrometry=False, target=None, lightsource=None,
                   path=None, frame=None, cadence=None, fov=None, calibrations=None,
                   timeshift=None, navigation=None, tracker=None, parallel=None):
         """A Snapshot object based on a given Voyager ISS image file or its label.
@@ -330,9 +330,6 @@ class VoyagerISS(oops.Host):
                 with ``sources=True``, for the text of each time, but its "_source"
                 entries appear in `label_dict` and `dict` only if these options give
                 ``sources=True``, as those of :meth:`oops.host.Host.from_file` do.
-            astrometry (bool, optional): True to specify that the returned Observation
-                will only be used for timing and astrometry. In this case, no data array
-                is read and returned in the Observation.
             select (int | slice | str | tuple[int | slice | str, ...], optional): The
                 selection that :class:`oops.Host` applies to the observations of a file.
                 An image file holds one Snapshot, which None, the default, returns. Any
@@ -340,6 +337,9 @@ class VoyagerISS(oops.Host):
                 it to the observations of a file: 0 returns the Snapshot, a slice returns
                 a tuple, an index out of range raises :class:`oops.OopsIndexError`, and a
                 name raises :class:`oops.OopsValueError`.
+            astrometry (bool, optional): True to specify that the returned Observation
+                will only be used for timing and astrometry. In this case, no data array
+                is read and returned in the Observation.
             target (str | oops.Body, optional): Override for the default target Body of
                 the observation. Use "NONE" for inertial pointing, indicating that no
                 Solar System body was tracked.
@@ -728,9 +728,9 @@ class VoyagerISS(oops.Host):
 
     @staticmethod
     def from_index(filepath, *, supplement=oops.Host.SUPPLEMENT, label=None,
-                   row_dicts=None, pds3_options=None, filter=None,
-                   return_all_planets=False, select=None, target=None, lightsource=None,
-                   path=None, frame=None, cadence=None, fov=None, calibrations=None,
+                   row_dicts=None, return_all_planets=False, pds3_options=None,
+                   filter=None, select=None, target=None, lightsource=None, path=None,
+                   frame=None, cadence=None, fov=None, calibrations=None,
                    timeshift=None, navigation=None, tracker=None, parallel=None):
         """An iterator over Snapshots, one for each row of a Voyager ISS raw image index.
 
@@ -757,6 +757,8 @@ class VoyagerISS(oops.Host):
             row_dicts (collections.abc.Iterable[dict[str, Any]], optional): The rows of
                 the index already merged with the supplement. If they are given, the
                 tables are not read, and each row that passes `filter` gives a Snapshot.
+            return_all_planets (bool, optional): Include kernels for all planets, not just
+                the planet of the encounter.
             pds3_options (dict[str, Any], optional): Any keyword arguments and their
                 values to be passed to the :class:`~pdsparser.Pds3Label` parser. The
                 method is "strict" unless they name another. The index's label is parsed
@@ -765,8 +767,6 @@ class VoyagerISS(oops.Host):
                 list, or tuple of values, or a tuple of two values that bound a range. A
                 row gives a Snapshot only if every column it lists equals the value, is
                 one of the values, or lies within the range, bounds included.
-            return_all_planets (bool, optional): Include kernels for all planets, not just
-                the planet of the encounter.
             select (int | slice | str | tuple[int | slice | str, ...], optional): The
                 selection applied to each row's Snapshot, as :meth:`from_file` describes
                 it; None, the default, gives the Snapshot.

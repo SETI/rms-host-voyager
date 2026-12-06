@@ -67,22 +67,23 @@ Other arguments
     the tables have already been read. Any iterable works, a generator included. The
     rows are used as they are, and the tables are not read.
 
-``filter``
-    A dictionary of column names and the values to keep. A row is kept when each column
-    equals its value, is one of a set of values, or falls in a range given as a tuple of
-    two values. Each row is tested when the iteration reaches it.
-
-``select``
-    Applied to each row's Snapshot as :doc:`user_guide_files` describes for an image
-    file; the default, None, gives the Snapshot.
+``return_all_planets``
+    The same as for :meth:`~host_voyager.oops.iss.VoyagerISS.from_file`.
 
 ``pds3_options``
     Options for the PDS3 label parser. The method is strict unless the options name
     another. The index's label is parsed with all of them, and the supplement's label
     with the method alone.
 
-``return_all_planets`` and the standard overrides
-    The same as for :meth:`~host_voyager.oops.iss.VoyagerISS.from_file`, applied to every
+``filter``
+    A dictionary of column names and the values to keep. A row is kept when each column
+    equals its value, is one of a set of values, or falls in a range given as a tuple of
+    two values. Each row is tested when the iteration reaches it.
+
+``select`` and the standard overrides
+    ``select`` is applied to each row's Snapshot as :doc:`user_guide_files` describes
+    for an image file; the default, None, gives the Snapshot. The standard overrides are
+    the same as for :meth:`~host_voyager.oops.iss.VoyagerISS.from_file`, applied to every
     row.
 
 Any other keyword raises Python's :exc:`TypeError` for an unexpected keyword argument,
