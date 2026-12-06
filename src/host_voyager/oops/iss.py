@@ -26,9 +26,8 @@ __all__ = ['VoyagerISS']
 # The scan platform C kernels hold one pointing record per image, stamped at the image's
 # own spacecraft clock stop count, which can be whole FDS minutes (48 s each) after the
 # true close of the shutter, STOP_TIME. The record is therefore found by the count, never
-# by the time. A lookup by time gives another image's record on 132 of the 691 rows of
-# VGISS_6109, up to 0.053 rad off, and finds none on 486; C3450201 gets the record of
-# C3450145. The tolerance is in clock ticks of 60 ms.
+# by the time: a lookup by time can give another image's record, or none. The tolerance
+# is in clock ticks of 60 ms.
 _TICK_TOLERANCE = 20
 
 # NAIF IDs: the scan platform is -31100 or -32100; its frame has the same ID, and the
@@ -62,11 +61,10 @@ _VICAR_PRODUCT_TASKS = [
 _SUPPLEMENT_NAMES = (('_raw_image_index', '_supplemental_index'),
                      ('_RAW_IMAGE_INDEX', '_SUPPLEMENTAL_INDEX'))
 
-# The default PDS3 parse method. A full scan of every label of the current VGISS volumes
-# found none that "strict" refuses, while "fast" refuses 29,725, such as C2673426_GEOMED
-# of VGISS_7205, whose quoted NOTE starts on the line after the keyword, and reads the
-# quoted EDIT_MODE_ID "1:32" as a time on 472 raw images. No label needs a correction of
-# its text, so the host keeps the default _correct_label_text().
+# The default PDS3 parse method. The "strict" method reads every VGISS label. The "fast"
+# method refuses a label whose quoted NOTE starts on the line after the keyword, and reads
+# the quoted EDIT_MODE_ID "1:32" as a time. No label needs a correction of its text, so
+# the host keeps the default _correct_label_text().
 _PDS3_DEFAULTS = {'method': 'strict'}
 
 # The PDS3 parser option that every product label is parsed with, whatever the caller's
@@ -91,9 +89,9 @@ _TARGET_NAME_REPAIRS = {
 
 # The target field of a VICAR header holds at most eight characters, drops blanks and
 # names some satellites by their discovery designations. Each spelling that no VGISS
-# label uses, found in a survey of the headers of all 76,652 VGISS raw images, maps to the
-# label's name for the same target, so that an image file alone names a target that oops
-# knows; without it, about 770 reads of an image file alone name no oops body (#15).
+# label uses maps to the label's name for the same target, so that an image file alone
+# names a target that oops knows; without it, the target of such an image file names no
+# oops body (#15).
 _HEADER_TARGET_SPELLINGS = {
     'CALLAMPS': 'CAL LAMPS',
     'ENCELADU': 'ENCELADUS',
@@ -167,10 +165,8 @@ _IF_LINE_UNITS = 10000.
 # lacks: item 4, a factor of 3.345 for the solar distance at Saturn, since every Voyager 1
 # Saturn image was calibrated as if at Jupiter; and item 3, factors of 40 for SODIUM and
 # 12.5 for CH4_U, filters never calibrated for Voyager 1 and calibrated with GREEN
-# instead. The labels' REFLECTANCE_SCALING_FACTOR includes them: a survey of every CALIB
-# and GEOMED product found the label's factor 3.345, 40, 133.8 or 41.812 times the
-# header's on exactly these images, and the brightest pixels of the 19 CH4_U and the
-# SODIUM images agree with the label.
+# instead. The labels' REFLECTANCE_SCALING_FACTOR includes them, so the label's factor is
+# 3.345, 40, 133.8 or 41.812 times the header's on exactly these images.
 _V1_SATURN_IF_FACTOR = 3.345
 _V1_FILTER_IF_FACTORS = {'SODIUM': 40., 'CH4_U': 12.5}
 
@@ -218,8 +214,7 @@ def _filter_name(text):
     """A filter name as a PDS3 label spells it.
 
     The LAB03 line of a VICAR header pads the name with blanks and writes "CH4/JS" and
-    "CH4/U" for the label's "CH4_JS" and "CH4_U". On the image file path, 37 of 64
-    products read had differed from their labels, such as C3448723_GEOMED.
+    "CH4/U" for the label's "CH4_JS" and "CH4_U".
 
     Parameters:
         text (str): The name as a LAB03 line gives it.
@@ -286,19 +281,20 @@ class VoyagerISS(oops.Host):
     the shutter closed.
     """
 
+    #: The name under which this host registers with :class:`~oops.host.host_.Host` and
+    #: that appears in its error messages.
     NAME = 'Voyager ISS'
 
-    # Every supplement lists the same images in the same order as its raw image index, so
-    # the rows are paired by position. A survey of all 91 raw image indexes of the
-    # metadata, the cumulative *999 indexes included, found every pair of tables equal in
-    # length and in agreement on VOLUME_NAME, FILE_SPECIFICATION_NAME and PRODUCT_ID on
-    # every row, 153,304 rows.
+    #: Every supplement lists the same images in the same order as its raw image index,
+    #: so the rows are paired by position, and each pair of rows agrees on VOLUME_NAME,
+    #: FILE_SPECIFICATION_NAME and PRODUCT_ID.
     MERGE_SUPPLEMENT_BY_FILE = False
 
-    # The VGISS indexes name the volume in VOLUME_NAME and have no VOLUME_ID. The default
-    # check of each pair of rows then compares PRODUCT_ID, the one other column the two
-    # tables share, and every current Voyager index and its supplement pass that check.
+    #: The VGISS indexes name the volume in VOLUME_NAME and have no VOLUME_ID, so a row
+    #: of an index is identified by these two columns.
     INDEX_FILE_KEY = ('VOLUME_NAME', 'FILE_SPECIFICATION_NAME')
+
+    #: The columns that identify a row of a supplement, the same as those of an index.
     SUPPLEMENT_FILE_KEY = ('VOLUME_NAME', 'FILE_SPECIFICATION_NAME')
 
     _FOVS = {}
@@ -632,18 +628,15 @@ class VoyagerISS(oops.Host):
             dict: The merged metadata, as :meth:`from_file` describes `dict`.
         """
 
-        # The label wins every item. Surveys of the VICAR headers of all 76,652 VGISS raw
-        # images against the labels, and of about 11,000 products read directly, found
-        # the header wrong where the two differ: its FDS count is another on 63 images,
-        # for which the C kernels hold the pointing at the label's count; its SCET is
-        # asterisks or garbled on 93, and is to the second where the label's time is to
-        # 1/100 s; its exposure is wrong on 90 long exposures of 15-672 s, written as 5 or
-        # 240 ms; and its 8-character target differs on 1,936, the label naming the
-        # curated or more precise target. The label also wins where it truncates the
-        # exposure: 137 labels, all in VGISS_5xxx, give 0.0 s for an exposure under
-        # 10 ms, so those products get a zero exposure from a label, while the image file
-        # alone gives the header's value. No per-image test is made. The issue that lists
-        # every difference stays open (#14).
+        # The label wins every item, because the header is the one that is wrong where the
+        # two differ: its FDS count can be another, for which the C kernels hold the
+        # pointing at the label's count; its SCET can be asterisks or garbled, and is to
+        # the second where the label's time is to 1/100 s; its exposure is wrong for some
+        # long exposures, written as 5 or 240 ms; and its 8-character target is less
+        # precise than the label's. The label also wins where it truncates the exposure:
+        # a label gives 0.0 s for an exposure under 10 ms, so such a product gets a zero
+        # exposure from a label, while the image file alone gives the header's value. No
+        # per-image test is made. The issue that lists every difference stays open (#14).
         merged = {}
         if header is not None:
             merged = _without_nulls({key: value for (key, value)
@@ -914,7 +907,7 @@ class VoyagerISS(oops.Host):
 
         # The observation is built from the values the row gives. A value whose mask is
         # set, as for the declared null exposure -99.9999, or that is a PDS3 null text,
-        # as the "UNK" times of 17 rows, is not given; `dict` keeps the row as it is.
+        # as an "UNK" time, is not given; `dict` keeps the row as it is.
         items = {key: value for (key, value) in row.items()
                  if not row.get(f'{key}_mask', False)
                  and not oops.host.is_pds3_null(value)}
@@ -1065,10 +1058,9 @@ class VoyagerISS(oops.Host):
 
         A label, a VICAR header and the supplemental index give
         SPACECRAFT_CLOCK_STOP_COUNT. Otherwise it is derived from IMAGE_NUMBER, the FDS
-        count "hhhhh.mm" of the image, which matches the stop count for all but five of
-        the 76,652 VGISS raw images, and otherwise from the name of the image file,
+        count "hhhhh.mm" of the image, and otherwise from the name of the image file,
         which begins with the same count, such as C3450201 for FDS 34502.01. The name is
-        the only source of the count for the 11 VICAR headers that give the fill value
+        the only source of the count for a VICAR header that gives the fill value
         FDS 00000.00 or 0.00.
 
         Parameters:
@@ -1097,11 +1089,10 @@ class VoyagerISS(oops.Host):
         STOP_TIME, which a label and the supplemental index give to 1/100 s, is used if
         known; otherwise IMAGE_TIME, which the index gives to the second and which is
         otherwise the same. If neither is known, the time is that of the clock count in
-        the clock kernel. That is so for 17 index rows in VGISS_6101 and VGISS_6201, 76
-        reads of an image file alone whose header lacks a valid time, and the 11 headers
-        with FDS 00000.00. The count's time is a median of 0.9 s after STOP_TIME on the
-        76,635 raw images that give both, but whole FDS minutes later for some and up to
-        7,625 s earlier for a few. A time is read from its text, which
+        the clock kernel. That is so for an index row whose times are null, for an image
+        file alone whose header lacks a valid time, and for a header with FDS 00000.00.
+        The count's time is typically a second after STOP_TIME, but can be whole FDS
+        minutes later, or hours earlier. A time is read from its text, which
         :func:`_iso_time` gives in an ISO form.
 
         Parameters:

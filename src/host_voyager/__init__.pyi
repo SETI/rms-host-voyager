@@ -36,12 +36,6 @@ __all__ = ['VoyagerISS']
 _Select = int | slice | str | tuple[int | slice | str, ...]
 
 class VoyagerISS(Host):
-    # Every VGISS supplement lists the images of its raw image index in the same order,
-    # so the rows of the two tables are paired by position, by the VOLUME_NAME and
-    # FILE_SPECIFICATION_NAME columns of both tables.
-    MERGE_SUPPLEMENT_BY_FILE: bool
-    INDEX_FILE_KEY: tuple[str, ...]
-    SUPPLEMENT_FILE_KEY: tuple[str, ...]
     # The runtime names the first parameter `fileinfo`, where Host names it `filepath`,
     # and takes no `**kwargs`, so that Python refuses a keyword not listed with TypeError.
     # Without `select`, the result is the image's one Snapshot.

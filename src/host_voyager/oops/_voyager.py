@@ -39,11 +39,11 @@ _ALL_PLANETS = ['MERCURY', 'VENUS', 'EARTH', 'MARS', 'JUPITER', 'SATURN', 'URANU
 # The periods in which each spacecraft's cameras took the VGISS images, one for each
 # encounter. A period runs from 30 days before the first image of the encounter to 30
 # days after the last, by STOP_TIME in the raw image indexes, except that the two Saturn
-# periods begin 30 days before the earliest of the 17 images with no time, which take
-# their time from the clock count. The periods cover all 76,652 current raw images. The
-# FDS clock count recurs about every six years, in another clock partition, but for every
-# image exactly one partition puts its count in one of these periods, the partition that
-# the supplemental index gives, so the partition is always taken from these periods.
+# periods begin 30 days before the earliest of the images with no time, which take
+# their time from the clock count. The periods cover every raw image. The FDS clock count
+# recurs about every six years, in another clock partition, but for every image exactly
+# one partition puts its count in one of these periods, the partition that the
+# supplemental index gives, so the partition is always taken from these periods.
 IMAGING_PERIODS = {
     1: [('1978-11-11', '1979-05-14'),       # Jupiter
         ('1980-02-19', '1981-01-14')],      # Saturn
