@@ -203,7 +203,7 @@ dictionary = ".codespell-dictionary.txt,-"
 # strings with single quotes -- so is every string literal, `'colour'` included.
 regex = "[a-zA-Z]+"
 # *.egg-info holds the build metadata, whose commit hashes can read as misspellings.
-skip = "*.egg-info,*/.git/*,*/_build/*,*/venv/*,*/.venv/*,*.lock,*.png,*.jpg,*.svg"
+skip = "*.egg-info,*/.git/*,*/_build/*,*/venv/*,*/.venv/*,*.lock,*.png,*.jpg,*.svg,*/_version.py"
 
 [tool.pymarkdown.extensions.front-matter]
 # The rules and skills under .claude/ open with a YAML front-matter block, which would
