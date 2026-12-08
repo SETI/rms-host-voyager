@@ -33,18 +33,23 @@ The kernels and the database are the ones that OOPS itself uses. The
 `rms-oops README <https://github.com/SETI/rms-oops#environment-variables>`_ describes
 these variables and the ``SPICE`` directory of ``$OOPS_RESOURCES`` that holds them.
 
-For both spacecraft, the host furnishes the kernels that the database lists: the scan
-platform C kernels, the spacecraft ephemeris of each planetary encounter, and the
-instrument, frame, and spacecraft clock kernels. The encounter ephemerides cover only a
-few weeks around each closest approach, while the cameras imaged each planet for months
-before it, so the host also furnishes NAIF's merged trajectory of each spacecraft for the
-whole mission. These two files are read from fixed paths under ``Voyager/SPK`` in the
-``SPICE_PATH`` directory, ``voyager_1.ST+1991_a54418u.merged.bsp`` and
-``voyager_2.ST+1992_m05208u.merged.bsp``, and need not be in the database. Where the
-encounter and planetary ephemerides cover a time, they take precedence over the merged
-trajectories. So do ephemerides that were loaded before the host started, such as those
-of another mission's host: the host loads them again after the merged trajectories,
-keeping their order.
+For both spacecraft, the host takes these kernels from the database:
+
+- the scan platform C kernels;
+- NAIF's merged trajectory of each spacecraft for the whole mission, the kernel sets
+  ``VG1-SPK-CRUISE`` and ``VG2-SPK-CRUISE``;
+- the ephemerides of each planetary encounter: for each planet a spacecraft passed, the
+  kernel set whose name holds ``JUP``, ``SAT``, ``URA``, or ``NEP`` and that the database
+  ranks highest, by load priority and then by release date;
+- the instrument, frame, and spacecraft clock kernels.
+
+The encounter ephemerides cover only a few weeks around each closest approach, while the
+cameras imaged each planet for months before it, and the merged trajectories fill those
+months. Where the encounter and planetary ephemerides cover a time, they take precedence
+over the merged trajectories. So do ephemerides that were loaded before the host started,
+such as those of another mission's host: the host loads them again after the merged
+trajectories, keeping their order. If the database lacks either merged trajectory or the
+ephemerides of an encounter, initialization fails with :exc:`ValueError`.
 
 Registering the host
 ====================
@@ -78,8 +83,11 @@ All of its arguments are keywords:
     planets.
 
 ``asof``
-    A date, as text. Only the SPICE kernels that existed before it are used. None, the
-    default, ignores the date.
+    A date, as text. The SPICE kernels are chosen from those released by that date.
+    When a request for kernels finds none released by then, the request is made again
+    without the date, except for the C kernels: a date before which no C kernel of a
+    spacecraft had been released makes initialization fail with :exc:`ValueError`. None,
+    the default, ignores the date.
 
 ``irregulars``
     True, the default, to define the irregular satellites too, False to leave them out.

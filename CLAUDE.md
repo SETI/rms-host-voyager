@@ -44,8 +44,9 @@ stubs described below.
   reports a class from another RMS package.
 - Tests never touch SPICE kernels, the spicedb database or the archive. The host tests are in
   `tests/oops/`, whose `conftest.py` replaces SPICE with fakes for every test (a fake
-  FDS clock, C-kernel records and a stand-in for the camera's `SpiceFrame`; spicedb's own
-  `furnish_kernels` runs over recording fakes of `cspyce.furnsh` and `cspyce.unload`) and
+  FDS clock, C-kernel records and a stand-in for the camera's `SpiceFrame`; the fake
+  `furnish_spk` gives the two cruise kernel sets, which spicedb's own `furnish_kernels`
+  furnishes over recording fakes of `cspyce.furnsh` and `cspyce.unload`) and
   writes small synthetic products: a VICAR image file of the raw 800x800 FOV and its
   PDS3 label. It also copies the
   oops Path and Frame registries, caches, and per-class waypoint and wayframe pools for
@@ -62,12 +63,14 @@ stubs described below.
   `host_voyager/__init__.py` imports the host lazily, through a PEP 562 `__getattr__`, so
   that importing `host_voyager` does not import oops.
 - Nothing loads at import. `VoyagerISS.initialize()` is public, keyword-only and
-  idempotent, and `from_file()` and `from_index()` call it. Kernels are furnished
-  through `spicedb`; NAIF's merged cruise trajectories (`CRUISE_SPKS`) are furnished
-  first, by fixed path, so that the encounter and planetary kernels take precedence.
-  When a cruise file is not yet furnished, every SPK file furnished before them is reloaded file by
-  file in `spicedb.FURNISHED_ABSPATHS` order, never through its spicedb records, which
-  can name several files.
+  idempotent, and `from_file()` and `from_index()` call it. Every kernel comes from the
+  spicedb database. NAIF's merged cruise trajectories, the kernel sets `VG1-SPK-CRUISE`
+  and `VG2-SPK-CRUISE`, are furnished first, so that the encounter and planetary kernels
+  take precedence. When a cruise file is not yet furnished, every SPK file furnished
+  before them is reloaded file by file in `spicedb.FURNISHED_ABSPATHS` order, never
+  through its spicedb records, which can name several files. `asof` goes to every query
+  as given, under spicedb's rules: a query that selects nothing by the date is made
+  again without it, except `furnish_ck`, which raises `ValueError`.
 - Every label and image file is read through `VoyagerISS._read_files()`. A label is
   parsed with the strict method (`_PDS3_DEFAULTS`), which reads every current VGISS
   label, so the host keeps oops's default `_correct_label_text()`. The array always
