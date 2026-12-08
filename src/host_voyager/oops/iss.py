@@ -1220,8 +1220,11 @@ class VoyagerISS(oops.Host):
                 such as (6,) for Saturn alone, to pass to
                 :meth:`~oops.Body.define_solar_system`, which defines each planet named
                 and its moons. None or 0 means all.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore.
+            asof (str, optional): An ISO date. The kernels are chosen from those
+                released by then, by spicedb's rules: a query for any kernel but a C
+                kernel that selects nothing by the date is made again without it, and a
+                C kernel query that selects nothing raises ValueError. None to select the
+                latest kernels.
             irregulars (bool, optional): True to include the irregular satellites; False
                 otherwise.
         """

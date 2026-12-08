@@ -10,7 +10,6 @@ end write small synthetic Voyager ISS products: a VICAR image file and its PDS3 
 """
 
 import pathlib
-import types
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -49,13 +48,13 @@ PARTITION_EPOCHS = {
 PARTITION_EPOCHS[3] = PARTITION_EPOCHS[2] + CYCLE_SECONDS
 N_PARTITIONS = 3
 
-# The coverage of each spacecraft in its fake merged cruise SPK, in seconds TDB: whole
-# days, from 1977-09-08 or 1977-08-23 to 2021-01-01
-CRUISE_COVERAGE = {
-    -31: (julian.tdb_from_tai(julian.tai_from_iso('1977-09-08')),
-          julian.tdb_from_tai(julian.tai_from_iso('2021-01-01'))),
-    -32: (julian.tdb_from_tai(julian.tai_from_iso('1977-08-23')),
-          julian.tdb_from_tai(julian.tai_from_iso('2021-01-01'))),
+# The merged cruise SP kernel of each spacecraft, as the kernel set of that name in the
+# fake database
+CRUISE_1 = 'Voyager/SPK/voyager_1.ST+1991_a54418u.merged.bsp'
+CRUISE_2 = 'Voyager/SPK/voyager_2.ST+1992_m05208u.merged.bsp'
+CRUISE_SETS = {
+    'VG1-SPK-CRUISE': (CRUISE_1, '1977-09-05T13:58:36', '2020-12-31T23:58:51', -31),
+    'VG2-SPK-CRUISE': (CRUISE_2, '1977-08-20T15:31:44', '2021-01-04T23:58:51', -32),
 }
 
 # The fixed rotation from each scan platform to each camera
@@ -119,9 +118,10 @@ def camera_matrix(count: str, partition: int = 2) -> np.ndarray:
 class FakeSpiceDB:
     """Records every spicedb call and returns configurable results.
 
-    `furnish_kernels` is the real function of spicedb, which keeps its own records of the
-    furnished files, with :class:`FakePrefix` for the file cache and the cspyce calls
-    that load and unload a kernel replaced by :func:`fake_spice`.
+    `furnish_spk` furnishes the records of the named kernel set in CRUISE_SETS, and
+    nothing for any other name, through spicedb's own `furnish_kernels`, which keeps its
+    own records of the furnished files, with :class:`FakePrefix` for the file cache and
+    the cspyce calls that load and unload a kernel replaced by :func:`fake_spice`.
 
     Attributes:
         calls (list[tuple[str, tuple, dict]]): Each call as (name, args, kwargs).
@@ -161,7 +161,14 @@ class FakeSpiceDB:
 
     def furnish_spk(self, *args: Any, **kwargs: Any) -> list[str]:
         self._record('furnish_spk', *args, **kwargs)
-        return []
+        kernels = []
+        if kwargs['name'] in CRUISE_SETS:
+            (filespec, start, stop, naif_id) = CRUISE_SETS[kwargs['name']]
+            kernels = [spicedb.KernelInfo([kwargs['name'], 'V01', 'SPK', filespec, start,
+                                           stop, '2013-01-25T16:12:00', naif_id, 100,
+                                           None])]
+        names: list[str] = spicedb.furnish_kernels(kernels)
+        return names
 
     def used_basenames(self, *args: Any, **kwargs: Any) -> list[str]:
         self._record('used_basenames', *args, **kwargs)
@@ -169,19 +176,6 @@ class FakeSpiceDB:
 
     def get_spice_filecache_prefix(self) -> 'FakePrefix':
         return FakePrefix()
-
-    def furnish_kernels(self, kernels: list[Any], **kwargs: Any) -> list[str]:
-        """Record each kernel as its (spice_id, filespec, start_time, stop_time), then
-        furnish them with spicedb's own function."""
-
-        self._record('furnish_kernels', [(k.spice_id, k.filespec, k.start_time,
-                                          k.stop_time) for k in kernels], **kwargs)
-        names: list[str] = _FURNISH_KERNELS(kernels, **kwargs)
-        return names
-
-
-# spicedb's own furnish_kernels, before the fixture replaces it
-_FURNISH_KERNELS = spicedb.furnish_kernels
 
 
 class FakePrefix:
@@ -198,8 +192,7 @@ class FakePrefix:
 
 
 _SPICEDB_FUNCTIONS = ('open_db', 'close_db', 'furnish_inst', 'furnish_ck', 'furnish_spk',
-                      'used_basenames', 'get_spice_filecache_prefix',
-                      'furnish_kernels')
+                      'used_basenames', 'get_spice_filecache_prefix')
 
 
 @dataclass
@@ -216,7 +209,6 @@ class FakeSpice:
         ckgp_errors (dict[float, Exception]): Ticks at which `cspyce.ckgp` raises the
             given error instead.
         pxform (list[tuple[str, str]]): The (from, to) frames of each `cspyce.pxform`.
-        spkcov (list[tuple[str, int]]): The (file, body) of each `cspyce.spkcov`.
         spice_frames (list[str]): The name given to each `SpiceFrame.get`.
         loads (list[tuple[str, pathlib.Path]]): Each `cspyce.unload` and `cspyce.furnsh`,
             as ("unload" or "furnsh", the kernel's local path).
@@ -230,7 +222,6 @@ class FakeSpice:
     missing: set[float] = field(default_factory=set)
     ckgp_errors: dict[float, Exception] = field(default_factory=dict)
     pxform: list[tuple[str, str]] = field(default_factory=list)
-    spkcov: list[tuple[str, int]] = field(default_factory=list)
     spice_frames: list[str] = field(default_factory=list)
     loads: list[tuple[str, pathlib.Path]] = field(default_factory=list)
 
@@ -290,10 +281,6 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
             raise fake.ckgp_errors[ticks]
         return (record_matrix(ticks), ticks)
 
-    def spkcov(filespec: str, naif_id: int) -> types.SimpleNamespace:
-        fake.spkcov.append((filespec, naif_id))
-        return types.SimpleNamespace(as_intervals=lambda: [CRUISE_COVERAGE[naif_id]])
-
     def pxform(source: str, target: str, et: float) -> np.ndarray:
         fake.pxform.append((source, target))
         return rotation(0, PLATFORM_TO_CAMERA_ANGLE)
@@ -317,7 +304,6 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     monkeypatch.setattr(cspyce, 'scpart', scpart)
     monkeypatch.setattr(cspyce, 'ckgp', ckgp)
     monkeypatch.setattr(cspyce, 'pxform', pxform)
-    monkeypatch.setattr(cspyce, 'spkcov', spkcov)
     monkeypatch.setattr(cspyce, 'furnsh', furnsh)
     monkeypatch.setattr(cspyce, 'unload', unload)
 

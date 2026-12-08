@@ -9,7 +9,8 @@ import julian
 import oops
 import pytest
 import spicedb
-from conftest import CLOCK_COUNT, FakePrefix, FakeSpice, FakeSpiceDB, fake_scencd
+from conftest import (CLOCK_COUNT, CRUISE_1, CRUISE_2, FakePrefix, FakeSpice, FakeSpiceDB,
+                      fake_scencd)
 from oops.body import Body
 from pdsparser import Pds3Label
 
@@ -79,11 +80,14 @@ def test_initialize_furnishes_the_cks(fake_spicedb: FakeSpiceDB) -> None:
                                                 ((-32,), {'asof': '1995-03-04'})]
 
 
-def test_initialize_furnishes_the_encounter_spks(fake_spicedb: FakeSpiceDB) -> None:
-    """The SP kernels of every encounter of each spacecraft are furnished."""
+def test_initialize_furnishes_the_spks(fake_spicedb: FakeSpiceDB) -> None:
+    """The merged cruise SP kernels of both spacecraft are furnished first, and then the
+    SP kernels of every encounter of each spacecraft, which so take precedence."""
 
     _Voyager.initialize()
     assert fake_spicedb.named('furnish_spk') == [
+        ((-31,), {'name': 'VG1-SPK-CRUISE', 'asof': None}),
+        ((-32,), {'name': 'VG2-SPK-CRUISE', 'asof': None}),
         ((-31,), {'name': '%JUP%', 'asof': None}),
         ((-31,), {'name': '%SAT%', 'asof': None}),
         ((-32,), {'name': '%JUP%', 'asof': None}),
@@ -102,37 +106,22 @@ def test_initialize_closes_the_database(fake_spicedb: FakeSpiceDB) -> None:
     assert names[-1] == 'close_db'
 
 
-CRUISE_1 = 'Voyager/SPK/voyager_1.ST+1991_a54418u.merged.bsp'
-CRUISE_2 = 'Voyager/SPK/voyager_2.ST+1992_m05208u.merged.bsp'
+def test_initialize_queries_the_cruise_spks_with_asof(fake_spicedb: FakeSpiceDB) -> None:
+    """The merged cruise SP kernels are selected with the asof date as given."""
+
+    _Voyager.initialize(asof='2000-01-01')
+    assert [kwargs['asof'] for (_, kwargs) in fake_spicedb.named('furnish_spk')[:2]] == [
+        '2000-01-01', '2000-01-01']
 
 
-def test_initialize_reads_the_cruise_spk_coverage(fake_spice: FakeSpice) -> None:
-    """Each merged cruise file is read locally for its spacecraft's coverage."""
-
-    _Voyager.initialize()
-    assert fake_spice.spkcov == [(str(FakePrefix.ROOT / CRUISE_1), -31),
-                                 (str(FakePrefix.ROOT / CRUISE_2), -32)]
-
-
-def test_initialize_furnishes_the_cruise_spks(fake_spicedb: FakeSpiceDB) -> None:
-    """Each merged file is furnished by its relative path with a record for its
-    spacecraft alone, over the file's coverage."""
-
-    _Voyager.initialize()
-    (args, _) = fake_spicedb.named('furnish_kernels')[0]
-    assert [(spice_id, filespec, start[:10], stop[:10])
-            for (spice_id, filespec, start, stop) in args[0]] == [
-        (-31, CRUISE_1, '1977-09-08', '2021-01-01'),
-        (-32, CRUISE_2, '1977-08-23', '2021-01-01')]
-
-
-def test_initialize_furnishes_the_cruise_spks_first(fake_spicedb: FakeSpiceDB) -> None:
-    """The encounter kernels are furnished after the cruise ones, and so take precedence
-    over them."""
+def test_initialize_queries_the_cruise_spks_in_the_open_database(
+        fake_spicedb: FakeSpiceDB) -> None:
+    """The database is open while the merged cruise SP kernels are selected, and is
+    closed after."""
 
     _Voyager.initialize()
     names = [name for (name, _, _) in fake_spicedb.calls]
-    assert names.index('furnish_kernels') < names.index('furnish_spk')
+    assert names[:4] == ['open_db', 'furnish_spk', 'furnish_spk', 'close_db']
 
 
 def spk(name: str, filespec: str, spice_id: int) -> spicedb.KernelInfo:
@@ -193,28 +182,18 @@ def test_initialize_replays_nothing_without_a_new_cruise_spk(
     assert fake_spice.loads == []
 
 
-@pytest.mark.parametrize(('asof', 'furnished'), [
-    ('2013-01-01', []),
-    ('2014-01-01', [CRUISE_1, CRUISE_2]),
-])
-def test_initialize_cruise_spks_honor_asof(fake_spicedb: FakeSpiceDB, asof: str,
-                                           furnished: list[str]) -> None:
-    """A merged file released after `asof` is skipped."""
-
-    _Voyager.initialize(asof=asof)
-    ((args, _),) = fake_spicedb.named('furnish_kernels')
-    assert [filespec for (_, filespec, _, _) in args[0]] == furnished
-
-
+@pytest.mark.parametrize('func', ['furnish_spk', 'furnish_ck'])
 def test_initialize_closes_the_database_on_failure(fake_spicedb: FakeSpiceDB,
-                                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failure to furnish a kernel still closes the database."""
+                                                   monkeypatch: pytest.MonkeyPatch,
+                                                   func: str) -> None:
+    """A failure to furnish a kernel, a merged cruise SP kernel or a C kernel, still
+    closes the database."""
 
-    def no_ck(*args: Any, **kwargs: Any) -> list[str]:
-        raise ValueError('no C kernel')
+    def no_kernel(*args: Any, **kwargs: Any) -> list[str]:
+        raise ValueError('no results found matching query')
 
-    monkeypatch.setattr('spicedb.furnish_ck', no_ck)
-    with pytest.raises(ValueError, match='no C kernel'):
+    monkeypatch.setattr(f'spicedb.{func}', no_kernel)
+    with pytest.raises(ValueError, match='no results found matching query'):
         _Voyager.initialize()
     assert fake_spicedb.calls[-1][0] == 'close_db'
 

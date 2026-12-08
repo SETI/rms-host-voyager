@@ -59,17 +59,6 @@ _IMAGING_PERIODS_TDB = {
     for (vgr, periods) in IMAGING_PERIODS.items()
 }
 
-# NAIF's merged trajectory of each spacecraft from launch through 2021, relative to the
-# root of the SPICE file tree, with its release date. The encounter SP kernels cover
-# only weeks around each closest approach, but the cameras imaged each planet for months
-# before it, so these fill the gaps. Before 1986 (Voyager 1) and 1989 (Voyager 2) they
-# hold the same trajectories as NAIF's longer merged files, which are inferior after.
-CRUISE_SPKS = {
-    1: ('Voyager/SPK/voyager_1.ST+1991_a54418u.merged.bsp', '2013-01-25T16:12:00'),
-    2: ('Voyager/SPK/voyager_2.ST+1992_m05208u.merged.bsp', '2013-01-25T16:12:00'),
-}
-
-
 class _Voyager:
     """An instance-free class to hold Voyager-specific parameters.
 
@@ -102,8 +91,8 @@ class _Voyager:
         """Initialize the Voyager mission internals.
 
         Defines the Solar System bodies, furnishes the C kernels, the merged cruise
-        trajectories (:data:`CRUISE_SPKS`) and the SP kernels of every encounter for both
-        spacecraft, and defines the Paths of the spacecraft,
+        trajectories (:meth:`_furnish_cruise_spks`) and the SP kernels of every encounter
+        for both spacecraft, and defines the Paths of the spacecraft,
         :attr:`PATH_IDS`, relative to the Solar System barycenter. After the first call,
         later calls to this function are ignored.
 
@@ -113,8 +102,11 @@ class _Voyager:
                 such as (6,) for Saturn alone, to pass to
                 :meth:`~oops.Body.define_solar_system`, which defines each planet named
                 and its moons. None or 0 means all.
-            asof (str, optional): Only use SPICE kernels that existed before this date;
-                None to ignore.
+            asof (str, optional): An ISO date. The kernels are chosen from those
+                released by then, by spicedb's rules: a query for any kernel but a C
+                kernel that selects nothing by the date is made again without it, and a
+                C kernel query that selects nothing raises ValueError. None to select the
+                latest kernels.
             irregulars (bool, optional): True to include the irregular satellites; False
                 otherwise.
         """
@@ -125,7 +117,9 @@ class _Voyager:
         # Make sure the leap seconds have been loaded
         oops.spice.load_leap_seconds()
 
-        # The cruise trajectories go first: the planetary and encounter kernels furnished
+        # The cruise trajectories go first: the encounter SP kernels cover only weeks
+        # around each closest approach, while the cameras imaged each planet for months
+        # before it, so these fill the gaps. The planetary and encounter kernels furnished
         # after them take precedence, the planetary ones over the planet barycenters that
         # NAIF merged into these files. Any already furnished are raised above them.
         _Voyager._furnish_cruise_spks(asof)
@@ -149,37 +143,33 @@ class _Voyager:
 
     @staticmethod
     def _furnish_cruise_spks(asof):
-        """Furnish the merged trajectory of each spacecraft, :data:`CRUISE_SPKS`.
+        """Furnish the merged trajectory of each spacecraft, the kernel sets
+        "VG1-SPK-CRUISE" and "VG2-SPK-CRUISE" of the spicedb database.
 
-        The files need not be in the spicedb database. Only their spacecraft segments
-        are recorded, so :meth:`used_kernels` names them for the spacecraft alone, not
-        for the planet barycenters they also hold. When at least one of them is new,
-        every SP kernel file furnished before them is furnished again after them, in its
-        own load order, so that it keeps precedence over them. When both were furnished
-        already, no file is furnished again.
+        The database records each file for its spacecraft alone, so :meth:`used_kernels`
+        names it for the spacecraft, not for the planet barycenters it also holds. When
+        at least one of them is new, every SP kernel file furnished before them is
+        furnished again after them, in its own load order, so that it keeps precedence
+        over them. When both were furnished already, no file is furnished again.
 
         Parameters:
-            asof (str | None): An ISO date or date-time; a file released after it is
-                skipped. None to furnish both.
+            asof (str | None): An ISO date or date-time, passed to spicedb as for every
+                other SP kernel: a kernel set with no kernel released by then is selected
+                as if no date were given. None to select the latest kernels.
+
+        Raises:
+            ValueError: If the database lists no kernel of one of the two sets.
         """
 
-        # The records are built here from the files' own coverage, rather than by
-        # spicedb.kernels_from_filespec(), which fails on an SPK that is not in the
-        # database: it unpacks the flat coverage window of cspyce.spkcov() as pairs.
-        prefix = spicedb.get_spice_filecache_prefix()
-        kernels = []
-        for (vgr, (filespec, release)) in CRUISE_SPKS.items():
-            if asof is not None and release > asof:
-                continue
-            naif_id = _Voyager.SPACECRAFT_IDS[vgr]
-            local_path = prefix.retrieve(filespec)
-            coverage = cspyce.spkcov(str(local_path), naif_id)
-            for (start_tdb, stop_tdb) in coverage.as_intervals():
-                (start_time, stop_time) = (julian.iso_from_tai(julian.tai_from_tdb(t))
-                                           for t in (start_tdb, stop_tdb))
-                kernels.append(spicedb.KernelInfo([f'VG{vgr}-SPK-CRUISE', 'V1', 'SPK',
-                                                   filespec, start_time, stop_time,
-                                                   release, naif_id, 100, None]))
+        furnished = spicedb.FURNISHED_ABSPATHS['SPK']
+        earlier = list(furnished)
+
+        spicedb.open_db()
+        try:
+            for (vgr, naif_id) in _Voyager.SPACECRAFT_IDS.items():
+                _ = spicedb.furnish_spk(naif_id, name=f'VG{vgr}-SPK-CRUISE', asof=asof)
+        finally:
+            spicedb.close_db()
 
         # spicedb skips a kernel that is already furnished, so the planetary kernels of a
         # Solar System that another host defined first would otherwise yield to the
@@ -188,9 +178,6 @@ class _Voyager:
         # than through their spicedb records: one record can name several files, such as
         # an encounter's planetary and spacecraft files, and furnishing it again would
         # move both after a file loaded between them (issue 40).
-        furnished = spicedb.FURNISHED_ABSPATHS['SPK']
-        earlier = list(furnished)
-        spicedb.furnish_kernels(kernels, fast=True)
         if len(furnished) > len(earlier):       # a cruise SPK was added at the end
             for abspath in earlier:
                 cspyce.unload(abspath)
