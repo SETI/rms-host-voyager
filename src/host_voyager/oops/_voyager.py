@@ -10,6 +10,7 @@ the times of a parsed PDS3 label as the text that the label writes.
 """
 
 import datetime as dt
+import os
 import re
 
 import julian
@@ -147,9 +148,10 @@ class _Voyager:
 
         The database records each file for its spacecraft alone, so :meth:`used_kernels`
         names it for the spacecraft, not for the planet barycenters it also holds. When
-        at least one of them is new, every SP kernel file furnished before them is
-        furnished again after them, in its own load order, so that it keeps precedence
-        over them. When both were furnished already, no file is furnished again.
+        at least one of them is new, every SP kernel file furnished before them, except a
+        file of the two sets, is furnished again after them, in its own load order, so
+        that it keeps precedence over them. When both were furnished already, no file is
+        furnished again.
 
         Parameters:
             asof (str | None): Only use SPICE kernels released on or before this date;
@@ -177,8 +179,15 @@ class _Voyager:
         # than through their spicedb records: one record can name several files, such as
         # an encounter's planetary and spacecraft files, and furnishing it again would
         # move both after a file loaded between them (issue 40).
+        #
+        # A cruise file that an earlier call furnished stays where it is, because
+        # reloading it would raise it above the planetary kernels.
         if len(furnished) > len(earlier):       # a cruise SPK was added at the end
+            cruise_names = {f'VG{vgr}-SPK-CRUISE' for vgr in _Voyager.SPACECRAFT_IDS}
             for abspath in earlier:
+                records = spicedb.FURNISHED_INFO.get(os.path.basename(abspath), [])
+                if any(record.kernel_name in cruise_names for record in records):
+                    continue
                 cspyce.unload(abspath)
                 cspyce.furnsh(abspath)
                 furnished.remove(abspath)

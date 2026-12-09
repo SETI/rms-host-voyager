@@ -182,6 +182,21 @@ def test_initialize_replays_nothing_without_a_new_cruise_spk(
     assert fake_spice.loads == []
 
 
+def test_initialize_keeps_an_earlier_cruise_spk_below_the_planetary_ones(
+        fake_spicedb: FakeSpiceDB) -> None:
+    """When only one cruise file is new, the cruise file that an earlier call furnished is
+    not furnished again, so the planetary kernels keep precedence over it."""
+
+    spicedb.furnish_kernels([spicedb.KernelInfo(['VG1-SPK-CRUISE', 'V01', 'SPK', CRUISE_1,
+                                                 '1977-09-05T13:58:36',
+                                                 '2020-12-31T23:58:51', '2013-01-25',
+                                                 -31, 100, None])])
+    furnish_earlier_spks()
+    _Voyager.initialize()
+    assert fake_spicedb.furnished_spks == [FakePrefix.ROOT / filespec for filespec
+                                           in [CRUISE_1, CRUISE_2, *EARLIER]]
+
+
 @pytest.mark.parametrize('func', ['furnish_spk', 'furnish_ck'])
 def test_initialize_closes_the_database_on_failure(fake_spicedb: FakeSpiceDB,
                                                    monkeypatch: pytest.MonkeyPatch,
