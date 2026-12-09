@@ -50,7 +50,9 @@ Reading an image file
     to, in a read that needs it.
 
 The error of the SPICE toolkit
-    The clock kernel cannot convert a clock count, when no file read gives a time.
+    The clock kernel cannot convert an invalid clock count. Every image converts its
+    count to find its pointing, and converts it again to find its time when no file read
+    gives one, so an invalid count raises the error in either case.
 
 Reading an image never checks the pointing. An image whose pointing the C kernels lack
 gives a Snapshot whose frame raises the error of the SPICE toolkit when it is used.

@@ -98,8 +98,8 @@ stubs described below.
   record gives a fixed `Cmatrix` (`spice_frame_is_frozen` True), and no record gives the
   camera's `SpiceFrame` (False), which raises the cspyce error when it is used. Nothing
   checks pointing at load.
-- The clock partition of a count is always the one `_Voyager.IMAGING_PERIODS` gives
-  (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
+- The clock partition of a count is always the one the module constant `IMAGING_PERIODS`
+  of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else
   `IMAGE_NUMBER`, else the C-number of the file name.
 - `from_index()` returns a generator expression over `Host._index_rows()` (pairing by
