@@ -83,11 +83,9 @@ All of its arguments are keywords:
     planets.
 
 ``asof``
-    A date, as text. The SPICE kernels are chosen from those released by that date.
-    When a request for kernels finds none released by then, the request is made again
-    without the date, except for the C kernels: a date before which no C kernel of a
-    spacecraft had been released makes initialization fail with :exc:`ValueError`. None,
-    the default, ignores the date.
+    A date, as text. Only SPICE kernels released on or before this date are used; None,
+    the default, ignores the date. A kind of kernel of which none was released by the
+    date is selected as without a date.
 
 ``irregulars``
     True, the default, to define the irregular satellites too, False to leave them out.

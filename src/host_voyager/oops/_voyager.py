@@ -97,16 +97,14 @@ class _Voyager:
         later calls to this function are ignored.
 
         Parameters:
-            planets (int | collections.abc.Sequence[int], optional): The number of a
+            planets (int | list[int], optional): The number of a
                 planet, from 1 for Mercury to 9 for Pluto, or a sequence of such numbers,
                 such as (6,) for Saturn alone, to pass to
                 :meth:`~oops.Body.define_solar_system`, which defines each planet named
                 and its moons. None or 0 means all.
-            asof (str, optional): An ISO date. The kernels are chosen from those
-                released by then, by spicedb's rules: a query for any kernel but a C
-                kernel that selects nothing by the date is made again without it, and a
-                C kernel query that selects nothing raises ValueError. None to select the
-                latest kernels.
+            asof (str, optional): Only use SPICE kernels released on or before this date;
+                None to ignore. A kind of kernel of which none was released by the date
+                is selected as without a date.
             irregulars (bool, optional): True to include the irregular satellites; False
                 otherwise.
         """
@@ -153,9 +151,9 @@ class _Voyager:
         over them. When both were furnished already, no file is furnished again.
 
         Parameters:
-            asof (str | None): An ISO date or date-time, passed to spicedb as for every
-                other SP kernel: a kernel set with no kernel released by then is selected
-                as if no date were given. None to select the latest kernels.
+            asof (str | None): Only use SPICE kernels released on or before this date;
+                None to ignore. A kernel set of which none was released by the date is
+                selected as without a date.
 
         Raises:
             ValueError: If the database lists no kernel of one of the two sets.
@@ -202,9 +200,9 @@ class _Voyager:
         Parameters:
             instruments (list[str], optional): The names of the instruments whose kernels
                 to load. On the first call, 'ISS' is always included.
-            asof (str, optional): If this specifies a date or date-time in ISO format,
-                then only kernels that existed before the specified date are used.
-                Otherwise, the most recent versions are always loaded.
+            asof (str, optional): Only use SPICE kernels released on or before this
+                date; None to ignore. A kind of kernel of which none was released by the
+                date is selected as without a date.
         """
 
         # Copy so that the caller's list is never modified

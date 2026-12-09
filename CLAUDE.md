@@ -69,8 +69,9 @@ stubs described below.
   take precedence. When a cruise file is not yet furnished, every SPK file furnished
   before them is reloaded file by file in `spicedb.FURNISHED_ABSPATHS` order, never
   through its spicedb records, which can name several files. `asof` goes to every query
-  as given, under spicedb's rules: a query that selects nothing by the date is made
-  again without it, except `furnish_ck`, which raises `ValueError`.
+  as given, under spicedb's rules: a query that no kernel released on or before the date
+  satisfies is made again without the date. A cruise or encounter kernel set that the
+  database lacks raises `ValueError`.
 - Every label and image file is read through `VoyagerISS._read_files()`. A label is
   parsed with the strict method (`_PDS3_DEFAULTS`), which reads every current VGISS
   label, so the host keeps oops's default `_correct_label_text()`. The array always

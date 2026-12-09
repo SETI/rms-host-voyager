@@ -53,8 +53,11 @@ Without the supplement, a row's time is the index's ``IMAGE_TIME``, to the secon
 Every VGISS supplement lists the same images as its index, in the same order, so the
 host reads the two tables in step and merges each index row with the supplement row in
 the same position. As it does, it checks that the two rows give the same
-``VOLUME_NAME`` and ``FILE_SPECIFICATION_NAME``, and the same ``PRODUCT_ID``. If they do
-not, the iteration raises :exc:`~oops.host.HostIndexError` at that row.
+``VOLUME_NAME`` and ``FILE_SPECIFICATION_NAME``, and that every other column that the
+two tables share, ``PRODUCT_ID`` among them, has the same value in both rows. Two text
+values are the same if, in upper case, one contains the other. If the rows differ, the
+iteration raises :exc:`~oops.host.HostIndexError` at that row. Two tables that share
+no column at all raise it too.
 
 Other arguments
 ===============

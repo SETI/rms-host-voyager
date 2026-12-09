@@ -87,4 +87,5 @@ The header of a RAW or CLEANED product has no such line. When no file read gives
 factor, as for a RAW image file read alone or a row of an index, there is no
 ``if_scale`` subfield and no calibration, so check for the subfield before using it.
 
-The ``calibrations`` override replaces the host's calibration.
+The ``calibrations`` override replaces the calibrations that the host attaches; None
+keeps the host's calibrations, and an empty list gives none.

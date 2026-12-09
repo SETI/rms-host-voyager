@@ -286,8 +286,8 @@ class VoyagerISS(oops.Host):
     NAME = 'Voyager ISS'
 
     #: Every supplement lists the same images in the same order as its raw image index,
-    #: so the rows are paired by position, and each pair of rows agrees on VOLUME_NAME,
-    #: FILE_SPECIFICATION_NAME and PRODUCT_ID.
+    #: so the rows are paired by position, and each pair of rows agrees on VOLUME_NAME
+    #: and FILE_SPECIFICATION_NAME and on every other column that the two tables share.
     MERGE_SUPPLEMENT_BY_FILE = False
 
     #: The VGISS indexes name the volume in VOLUME_NAME and have no VOLUME_ID, so a row
@@ -354,8 +354,10 @@ class VoyagerISS(oops.Host):
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): A
+                calibration or list of calibrations that replaces those the host
+                attaches; None keeps the host's calibrations, and an empty list gives
+                none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -420,6 +422,9 @@ class VoyagerISS(oops.Host):
               `label_abspath` name the label when it was read.
 
         Raises:
+            FileNotFoundError: If the file, or unless `astrometry` is True the image file
+                a PDS3 label names, does not exist.
+            TypeError: If a keyword argument is not one of those listed.
             oops.host.HostFormatError: If no source read gives a spacecraft clock count
                 and the name of the image file does not begin with one, or if no source
                 read gives a time and the count does not fall in exactly one clock
@@ -435,7 +440,7 @@ class VoyagerISS(oops.Host):
             oops.OopsValueError: If `pds3_options` holds an option that the PDS3 label
                 parser does not accept.
             OSError: If the file, or unless `astrometry` is True the image file a PDS3
-                label names, cannot be read.
+                label names, exists but cannot be read.
         """
 
         VoyagerISS.initialize()
@@ -782,8 +787,10 @@ class VoyagerISS(oops.Host):
                 `ck_sclk_id` and `spice_frame_is_frozen`, do not change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the FOV of every observation.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): Override
-                for the calibration or list of calibrations.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): A
+                calibration or list of calibrations that replaces those the host
+                attaches; None keeps the host's calibrations, and an empty list gives
+                none.
             timeshift (tuple[float, str], optional): A Fittable time shift, as
                 :meth:`from_file` describes it.
             navigation (tuple[float, ...], optional): Two or three rotation angles in
@@ -791,8 +798,10 @@ class VoyagerISS(oops.Host):
                 :meth:`from_file` describes them.
             tracker (str, optional): "start", "midtime", or "end", to assign a
                 TrackerFrame, as :meth:`from_file` describes it.
-            parallel (Observation, optional): A parallel Observation, as
-                :meth:`from_file` describes it.
+            parallel (Observation, optional): A parallel Observation (same origin and
+                time, different frame and FOV) relative to which this Observation has a
+                fixed offset. Note that no more than one of `parallel` and `tracker` can
+                be specified.
 
         Returns:
             collections.abc.Iterator[Snapshot]: One observation per filtered row, in
@@ -816,8 +825,8 @@ class VoyagerISS(oops.Host):
               present, and is empty otherwise.
             - `spacecraft_clock_start_count` and `spacecraft_clock_stop_count`, as text
               such as "34502:01:001", when they are given.
-            - `spice_kernels`: the basenames of the furnished kernels that apply to the
-              observation, the C kernels left out if `frame` is given.
+            - `spice_kernels`: the basenames of the furnished SPICE kernels that apply to
+              the observation, the C kernels left out if `frame` is given.
             - `spice_to_frame` (the identity matrix), `spice_frame_name` ("VG1_ISSNA",
               "VG1_ISSWA", "VG2_ISSNA" or "VG2_ISSWA") and `spice_frame_id`.
             - `ck_object_id` (-31100 or -32100, the scan platform), `ck_sclk_id` (-31 or
@@ -844,19 +853,21 @@ class VoyagerISS(oops.Host):
         Raises:
             FileNotFoundError: If a `supplement` that is given does not exist, when the
                 call is made; if a table file does not exist, when the iteration starts.
+            TypeError: If a keyword argument is not one of those listed.
             oops.host.HostFormatError: When the iteration reaches a row without a time
                 whose clock count does not fall in exactly one partition within those
                 periods.
             oops.host.HostIndexError: When the call is made, for a label that does not
                 describe a table that can be read. When the iteration reaches the row
-                concerned, for a row whose files differ between the two tables, whose
-                PRODUCT_ID differs, or which the supplement lacks; after the last row, for
+                concerned, for a row whose files differ between the two tables, in
+                which a column that both tables give differs, or which the supplement
+                lacks; after the last row, for
                 supplement rows left over; and for a table file that holds more or fewer
                 rows than its label says.
             oops.host.PdsHostError: If a label cannot be parsed.
             oops.host.WrongHostError: If `filepath` is not a Voyager ISS index.
             oops.OopsValueError: If `pds3_options` holds an invalid option.
-            OSError: If the label of `filepath` cannot be read.
+            OSError: If the label of `filepath` exists but cannot be read.
         """
 
         # The keyword `filter` shadows the built-in on purpose: it is the public
@@ -1215,16 +1226,14 @@ class VoyagerISS(oops.Host):
         this function are ignored. Importing the module loads nothing.
 
         Parameters:
-            planets (int | collections.abc.Sequence[int], optional): The number of a
+            planets (int | list[int], optional): The number of a
                 planet, from 1 for Mercury to 9 for Pluto, or a sequence of such numbers,
                 such as (6,) for Saturn alone, to pass to
                 :meth:`~oops.Body.define_solar_system`, which defines each planet named
                 and its moons. None or 0 means all.
-            asof (str, optional): An ISO date. The kernels are chosen from those
-                released by then, by spicedb's rules: a query for any kernel but a C
-                kernel that selects nothing by the date is made again without it, and a
-                C kernel query that selects nothing raises ValueError. None to select the
-                latest kernels.
+            asof (str, optional): Only use SPICE kernels released on or before this date;
+                None to ignore. A kind of kernel of which none was released by the date
+                is selected as without a date.
             irregulars (bool, optional): True to include the irregular satellites; False
                 otherwise.
         """

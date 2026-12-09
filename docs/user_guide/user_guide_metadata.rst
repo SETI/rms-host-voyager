@@ -159,7 +159,9 @@ value.
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
      - The clock counts, described below.
    * - ``spice_kernels``
-     - The SPICE kernels used for the observation.
+     - The basenames of the furnished SPICE kernels that apply to the observation: those
+       of the planet of the encounter, or of every planet with ``return_all_planets``,
+       and the C kernels unless a ``frame`` override is given.
    * - ``spice_frame_name``, ``spice_frame_id``, ``spice_to_frame``
      - The SPICE frame of the camera, such as ``VG1_ISSNA`` (-31101) or ``VG2_ISSWA``
        (-32102), and the rotation from it to the camera frame, which is the identity.
