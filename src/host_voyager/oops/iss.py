@@ -354,10 +354,9 @@ class VoyagerISS(oops.Host):
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): A
-                calibration or list of calibrations that replaces those the host
-                attaches; None keeps the host's calibrations, and an empty list gives
-                none.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): Assign a Fittable time shift to one
                 or more attributes of the Observation. The first item is the initial time
                 shift in seconds. The second item is a string indicating which attributes
@@ -787,10 +786,9 @@ class VoyagerISS(oops.Host):
                 `ck_sclk_id` and `spice_frame_is_frozen`, do not change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the FOV of every observation.
-            calibrations (oops.Calibration | list[oops.Calibration], optional): A
-                calibration or list of calibrations that replaces those the host
-                attaches; None keeps the host's calibrations, and an empty list gives
-                none.
+            calibrations (oops.Calibration | list[oops.Calibration], optional): The
+                calibrations to attach in place of the host's. None keeps the host's
+                calibrations and an empty list gives none.
             timeshift (tuple[float, str], optional): A Fittable time shift, as
                 :meth:`from_file` describes it.
             navigation (tuple[float, ...], optional): Two or three rotation angles in
