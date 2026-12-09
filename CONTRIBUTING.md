@@ -107,10 +107,10 @@ For more verbose output:
 pytest -v
 ```
 
-To run a specific test file:
+To run a specific test file, leave out the coverage check, which requires 100% of the whole package:
 
 ```bash
-pytest tests/test_specific_file.py
+pytest --no-cov tests/test_specific_file.py
 ```
 
 ## Documentation
