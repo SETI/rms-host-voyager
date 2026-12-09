@@ -127,9 +127,6 @@ nitpick_ignore_regex = [
     # Napoleon splits a type such as "(bool, optional)" on the comma and looks up each
     # piece, so the trailing "optional" of every optional parameter arrives here.
     (r'py:class', r'optional'),
-    # oops.host.is_pds3_null arrives with the rms-oops host contract, which the published
-    # rms-oops documentation does not describe yet; remove this entry once it does.
-    (r'py:func', r'oops\.host\.is_pds3_null'),
 ]
 
 # MyST-Parser settings

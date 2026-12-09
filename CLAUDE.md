@@ -29,8 +29,6 @@ stubs described below.
   (`-W -n`), codespell and PyMarkdown. `ruff format` is disabled.
   `.github/workflows/run-tests.yml` runs the same set. `scripts/setup-venv.sh` builds the
   `venv/` that the scripts expect; set `VENV` to use another.
-- Until rms-oops is released with the host contract, `pyproject.toml` installs rms-oops
-  from its PR branch through a git URL.
 - The type information is published in two stubs: `host_voyager/__init__.pyi` declares
   `VoyagerISS` in full, and `host_voyager/oops/__init__.pyi` re-exports it. `stubtest`
   checks them against the runtime, so adding, renaming or re-signing a public member
