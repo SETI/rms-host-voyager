@@ -59,6 +59,7 @@ _IMAGING_PERIODS_TDB = {
     for (vgr, periods) in IMAGING_PERIODS.items()
 }
 
+
 class _Voyager:
     """An instance-free class to hold Voyager-specific parameters.
 
