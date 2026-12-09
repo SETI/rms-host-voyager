@@ -78,11 +78,8 @@ These options are particular to the Voyager host:
     option adds appear in the metadata only if these options give ``sources=True``, as
     those that OOPS passes do.
 
-    Two cases are not supported. A set or sequence of times written with spaces
-    instead of commas, which only the loose method accepts, makes the read fail.
-    And a :class:`~pdsparser.Pds3Label` given without its source text is parsed
-    again with these options, so one parsed with other options, such as
-    ``first_suffix=False`` for a label that repeats a time keyword, can fail too.
+    A set or sequence of times written with spaces instead of commas, which only the
+    loose method accepts, makes the read fail.
 
 ``select``
     An image file holds one image, which the default, None, returns. Any other value is
@@ -122,5 +119,5 @@ Reading a file through oops.Host
 :meth:`oops.host.Host.from_file` recognizes a Voyager ISS image file or PDS3 label and
 passes it, with its other arguments, to
 :meth:`~host_voyager.oops.iss.VoyagerISS.from_file`. A label is passed as its path, and
-an image file as the VICAR image or header that OOPS read to recognize it, so the host
-reads neither file twice.
+the host reads it again. An image file is passed as the VICAR image or header that OOPS
+read to recognize it, so the host does not read that file twice.
