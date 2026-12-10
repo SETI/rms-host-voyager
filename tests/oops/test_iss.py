@@ -226,17 +226,21 @@ def test_from_index_initializes(fake_spice: FakeSpice) -> None:
     assert len(fake_spice.solar_system) == 1
 
 
-@pytest.mark.parametrize(('camera', 'geomed', 'half_fov', 'pixels'), [
-    ('NAC', False, 0.003700098, 800),
-    ('NAC', True, np.radians(0.4493) / 2., 1000),
-    ('WAC', False, 0.02765, 800),
-    ('WAC', True, np.radians(3.364) / 2., 1000),
+@pytest.mark.parametrize(('vgr', 'camera', 'geomed', 'half_fov', 'pixels'), [
+    (1, 'NAC', False, 0.003700098, 800),
+    (1, 'NAC', True, np.radians(0.4496) / 2., 1000),
+    (1, 'WAC', False, 0.02765, 800),
+    (1, 'WAC', True, np.radians(3.370) / 2., 1000),
+    (2, 'NAC', False, 0.003700098, 800),
+    (2, 'NAC', True, np.radians(0.4493) / 2., 1000),
+    (2, 'WAC', False, 0.02765, 800),
+    (2, 'WAC', True, np.radians(3.364) / 2., 1000),
 ])
-def test_fovs(camera: str, geomed: bool, half_fov: float, pixels: int) -> None:
-    """Each camera has a raw and a geometrically corrected flat FOV."""
+def test_fovs(vgr: int, camera: str, geomed: bool, half_fov: float, pixels: int) -> None:
+    """Each spacecraft's camera has a raw and a geometrically corrected flat FOV."""
 
     VoyagerISS.initialize()
-    fov = VoyagerISS._FOVS[camera, geomed]
+    fov = VoyagerISS._FOVS[vgr, camera, geomed]
     scale = np.arctan(np.tan(half_fov) / (pixels / 2.))
     assert tuple(fov.uv_shape.vals) == (pixels, pixels)
     assert tuple(fov.uv_scale.vals) == pytest.approx((scale, scale))
@@ -1021,6 +1025,18 @@ def test_fov_follows_the_product_type(tmp_path: pathlib.Path, product: str,
 
     obs = read_label(tmp_path, label={'PRODUCT_TYPE': product}, astrometry=True)
     assert tuple(obs.fov.uv_shape.vals) == (pixels, pixels)
+
+
+@pytest.mark.parametrize(('vgr', 'degrees'), [(1, 0.4496), (2, 0.4493)])
+def test_fov_follows_the_spacecraft(tmp_path: pathlib.Path, vgr: int,
+                                    degrees: float) -> None:
+    """A GEOMED narrow angle frame has its own spacecraft's plate scale."""
+
+    obs = read_label(tmp_path, label={'INSTRUMENT_HOST_NAME': f'"VOYAGER {vgr}"',
+                                      'PRODUCT_TYPE': 'GEOMETRICALLY_CORRECTED_IMAGE'},
+                     astrometry=True)
+    scale = np.arctan(np.tan(np.radians(degrees) / 2.) / 500.)
+    assert tuple(obs.fov.uv_scale.vals) == pytest.approx((scale, scale), rel=1e-12)
 
 
 def test_fov_of_a_geomed_image_file(tmp_path: pathlib.Path) -> None:
