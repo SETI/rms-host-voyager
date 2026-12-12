@@ -53,8 +53,11 @@ Fields of view
 ==============
 
 The product type decides the field of view. A GEOMED image has been resampled to remove
-the camera's geometric distortion, and its field of view is 1000 by 1000 pixels. Every
-other product keeps the camera's 800 by 800 pixels. This holds for every read, an
+the camera's geometric distortion, and its field of view is 1000 by 1000 pixels. The
+size of a pixel is the one given as ``HORIZONTAL_PIXEL_FOV`` by the GEOMED labels of
+that spacecraft's camera: 4.4960E-04 degrees for the Voyager 1 narrow angle camera,
+3.3700E-03 for its wide angle camera, and 4.4930E-04 and 3.3640E-03 for those of
+Voyager 2. Every other product keeps the camera's 800 by 800 pixels. This holds for every read, an
 astrometry read included. A read that reads the image array refuses an array of any
 other size (see :doc:`user_guide_errors`). Every field of view is flat: the host does
 not model the distortion of the raw image.

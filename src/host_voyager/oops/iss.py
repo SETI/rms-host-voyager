@@ -41,12 +41,19 @@ _GEOMED = 'GEOMETRICALLY_CORRECTED_IMAGE'
 _RAW_PIXELS = 800
 _GEOMED_PIXELS = 1000
 
-# Half of the field of view in radians, keyed by (camera, geometrically corrected)
+# Half of the field of view in radians, keyed by (spacecraft, camera, geometrically
+# corrected). A GEOMED label gives the pixel scale of its spacecraft's camera as
+# HORIZONTAL_PIXEL_FOV, in degrees: 4.4960E-04 and 3.3700E-03 on Voyager 1, 4.4930E-04
+# and 3.3640E-03 on Voyager 2; the field is 1000 of those pixels across
 _HALF_FOV = {
-    ('NAC', False): 0.003700098,
-    ('NAC', True) : np.radians(0.4493) / 2.,
-    ('WAC', False): 0.02765,
-    ('WAC', True) : np.radians(3.364) / 2.,
+    (1, 'NAC', False): 0.003700098,
+    (1, 'NAC', True) : np.radians(0.4496) / 2.,
+    (1, 'WAC', False): 0.02765,
+    (1, 'WAC', True) : np.radians(3.370) / 2.,
+    (2, 'NAC', False): 0.003700098,
+    (2, 'NAC', True) : np.radians(0.4493) / 2.,
+    (2, 'WAC', False): 0.02765,
+    (2, 'WAC', True) : np.radians(3.364) / 2.,
 }
 
 # The VICAR tasks that produce each product; the last one found names the product
@@ -980,7 +987,7 @@ class VoyagerISS(oops.Host):
         else:                                   # "NARROW ANGLE CAMERA" in an index
             camera = items['INSTRUMENT_NAME'][0] + 'AC'
         geomed = items.get('PRODUCT_TYPE') == _GEOMED
-        fov = VoyagerISS._FOVS[camera, geomed]
+        fov = VoyagerISS._FOVS[vgr, camera, geomed]
 
         # The FOV's shape is (samples, lines), the array's (lines, samples)
         fov_shape = tuple(int(n) for n in fov.uv_shape.vals[::-1])
@@ -1242,12 +1249,12 @@ class VoyagerISS(oops.Host):
         _Voyager.initialize(planets=planets, asof=asof, irregulars=irregulars)
         _Voyager.load_instruments(asof=asof)
 
-        # Flat FOVs, keyed by (camera, geometrically corrected)
+        # Flat FOVs, keyed by (spacecraft, camera, geometrically corrected)
         fovs = {}
-        for ((camera, geomed), half_fov) in _HALF_FOV.items():
+        for ((vgr, camera, geomed), half_fov) in _HALF_FOV.items():
             pixels = _GEOMED_PIXELS if geomed else _RAW_PIXELS
             scale = np.arctan(np.tan(half_fov) / (pixels / 2.))
-            fovs[camera, geomed] = oops.fov.FlatFOV((scale, scale), (pixels, pixels))
+            fovs[vgr, camera, geomed] = oops.fov.FlatFOV((scale, scale), (pixels, pixels))
         VoyagerISS._FOVS = fovs
 
         VoyagerISS._initialized = True
