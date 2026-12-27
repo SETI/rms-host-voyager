@@ -51,9 +51,13 @@ jobs:
         run: |
           MYPYPATH=src mypy tests
 
+      # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) is accepted: every pillow release,
+      # 13.0.0 included, is listed as affected and none is fixed. The defect is in
+      # ImageMath (integer divide and modulo trap on INT32_MIN and -1), which
+      # nothing here calls. Drop the ignore once pillow ships a fix.
       - name: pip-audit
         run: |
-          pip-audit --skip-editable
+          pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
       - name: Pyroma
         run: |
