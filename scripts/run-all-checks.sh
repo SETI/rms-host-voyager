@@ -533,7 +533,12 @@ run_code_checks() {
     # mode; every other package in the environment is checked.
     if [ "$RUN_PIP_AUDIT" = true ] && [ "$ENABLE_PIP_AUDIT" = true ]; then
         print_info "Running pip-audit (known vulnerabilities in dependencies)..."
-        if python -m pip_audit --skip-editable; then
+        # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) is accepted: every pillow release,
+        # 13.0.0 included, is listed as affected and none is fixed. The defect is in
+        # ImageMath (integer divide and modulo trap on INT32_MIN and -1), which
+        # nothing here calls. Drop the ignore once pillow ships a fix. The CI lint job
+        # passes the same ignore.
+        if python -m pip_audit --skip-editable --ignore-vuln CVE-2026-137940; then
             print_success "pip-audit passed"
         else
             print_error "pip-audit failed"
