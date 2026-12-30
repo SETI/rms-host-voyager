@@ -1283,6 +1283,39 @@ def test_exposure_sclk_without_a_clock_kernel(tmp_path: pathlib.Path,
         read_label(tmp_path, astrometry=True)
 
 
+def test_exposure_sclk_leaves_out_an_uncovered_time_under_runtime(
+        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Under cspyce's RUNTIME error action, sce2s raises RuntimeError with
+    SPICE(VALUEOUTOFRANGE) for a time the clock does not cover, and the subfield is left
+    out."""
+
+    def sce2s(sclk_id: int, tdb: float) -> str:
+        raise RuntimeError('SPICE(VALUEOUTOFRANGE) -- sce2s -- Invalid value of ET.')
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    obs = read_label(tmp_path, astrometry=True)
+    assert sorted(key for key in obs.subfields if key.endswith('_sclk')
+                  and key.startswith('exposure_')) == []
+
+
+@pytest.mark.parametrize(('error', 'pattern'), [
+    (RuntimeError('SPICE(KERNELVARNOTFOUND) -- sce2s'), r'SPICE\(KERNELVARNOTFOUND\)'),
+    (ValueError('SPICE(NOTINPART) -- sce2s'), r'SPICE\(NOTINPART\)'),
+])
+def test_exposure_sclk_raises_any_other_clock_error(
+        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, error: Exception,
+        pattern: str) -> None:
+    """A clock error other than SPICE(VALUEOUTOFRANGE), such as a missing clock kernel
+    under the RUNTIME error action, is raised."""
+
+    def sce2s(sclk_id: int, tdb: float) -> str:
+        raise error
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    with pytest.raises(type(error), match=pattern):
+        read_label(tmp_path, astrometry=True)
+
+
 def test_exposure_sclk_leaves_the_label_counts(tmp_path: pathlib.Path) -> None:
     """The label's counts keep the label's text beside the exposure readings."""
 

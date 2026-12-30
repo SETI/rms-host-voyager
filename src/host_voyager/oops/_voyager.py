@@ -343,15 +343,17 @@ class _Voyager:
         cadence or time shift. Each is the text that the SPICE routine sce2s gives for the
         time in seconds TDB, with the clock of the spacecraft, partition included, such as
         "2/34502:01:001". A subfield whose time the clock kernel does not cover, for
-        which sce2s raises ValueError, is not inserted; each of the three is decided on
-        its own. The clock kernels must have been furnished, by :meth:`load_instruments`.
+        which sce2s reports SPICE(VALUEOUTOFRANGE), is not inserted; each of the three is
+        decided on its own. The clock kernels must have been furnished, by
+        :meth:`load_instruments`.
 
         Parameters:
             obs (oops.Observation): The observation, which is given the subfields.
             vgr (int): The spacecraft number, 1 or 2.
 
         Raises:
-            KeyError: If the clock kernel of the spacecraft is not loaded.
+            KeyError | RuntimeError: If the clock kernel of the spacecraft is not
+                loaded; the type depends on the error action of cspyce.
         """
 
         naif_id = _Voyager.SPACECRAFT_IDS[vgr]
@@ -361,9 +363,13 @@ class _Voyager:
             'exposure_end_sclk'    : obs.time[1],
         }
         for (key, tdb) in times.items():
+            # cspyce raises ValueError or RuntimeError, depending on its error action;
+            # only SPICE(VALUEOUTOFRANGE), a time outside every partition, is skipped
             try:
                 sclk = cspyce.sce2s(naif_id, float(tdb))
-            except ValueError:
+            except (ValueError, RuntimeError) as err:
+                if 'SPICE(VALUEOUTOFRANGE)' not in str(err):
+                    raise
                 continue
             obs.insert_subfield(key, sclk)
 
