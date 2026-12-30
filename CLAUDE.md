@@ -95,7 +95,9 @@ stubs described below.
   `STOP_TIME`. `_camera_frame()` calls `ckgp` at the count's ticks (tolerance 20); a
   record gives a fixed `Cmatrix` (`spice_frame_is_frozen` True), and no record gives the
   camera's `SpiceFrame` (False), which raises the cspyce error when it is used. Nothing
-  checks pointing at load.
+  checks pointing at load. `clock_count_sclk` publishes those ticks as `cspyce.scdecd`
+  text, partition included, so a C-kernel writer can stamp records where `_camera_frame()`
+  looks; it is absent when `sclk_ticks()` returns None, and no override changes it.
 - The clock partition of a count is always the one the module constant `IMAGING_PERIODS`
   of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else

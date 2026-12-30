@@ -82,6 +82,16 @@ def fake_sct2e(naif_id: int, ticks: float) -> float:
     return float(PARTITION_EPOCHS[int(partition)] + within * FDS_TICK)
 
 
+def fake_scdecd(naif_id: int, ticks: float) -> str:
+    """Decode fake ticks as "p/hhhhh:mm:ddd", the inverse of :func:`fake_scencd`."""
+
+    assert naif_id in (-31, -32), f'unexpected spacecraft ID {naif_id}'
+    (partition, within) = divmod(int(ticks), PARTITION_TICKS)
+    (minutes, ticks_) = divmod(within, 800)
+    (hours, minutes) = divmod(minutes, 60)
+    return f'{partition}/{hours:05d}:{minutes:02d}:{ticks_ + 1:03d}'
+
+
 def fake_sce2s(naif_id: int, tdb: float) -> str:
     """The fake clock reading at a time in seconds TDB, "p/hhhhh:mm:ddd", rounded to the
     nearest tick; a time outside partitions 2 and 3, each one clock cycle long, raises
@@ -264,7 +274,8 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     Loading the leap seconds, defining the Solar System, and loading or unloading a
     kernel through cspyce only record the call, and a
     SpicePath becomes a FixedPath near the Solar System barycenter. The spacecraft clock
-    follows the fake FDS clock above, from count to time and from time to count, every
+    follows the fake FDS clock above, from count to ticks and back, from count to time and
+    from time to count, every
     count has a C-kernel record given by :func:`record_matrix` unless its ticks are in
     `missing`, and each camera is rotated by PLATFORM_TO_CAMERA_ANGLE about the x-axis
     from its scan platform. A camera's SpiceFrame is a Cmatrix rotated by
@@ -322,6 +333,7 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     monkeypatch.setattr(oops.frame.SpiceFrame, 'get', staticmethod(spice_frame))
     monkeypatch.setattr(cspyce, 'scencd', fake_scencd)
     monkeypatch.setattr(cspyce, 'sct2e', fake_sct2e)
+    monkeypatch.setattr(cspyce, 'scdecd', fake_scdecd)
     monkeypatch.setattr(cspyce, 'sce2s', sce2s)
     monkeypatch.setattr(cspyce, 'scpart', scpart)
     monkeypatch.setattr(cspyce, 'ckgp', ckgp)

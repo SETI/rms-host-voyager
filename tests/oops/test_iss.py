@@ -1291,6 +1291,80 @@ def test_exposure_sclk_leaves_the_label_counts(tmp_path: pathlib.Path) -> None:
     assert obs.spacecraft_clock_stop_count == CLOCK_COUNT
 
 ##########################################################################################
+# Clock count of the pointing
+##########################################################################################
+
+# The fake clock text of C3450201's count, 34502:01:001, in partition 2
+COUNT_SCLK = f'2/{CLOCK_COUNT}'
+
+
+def test_clock_count_sclk_from_a_label(tmp_path: pathlib.Path) -> None:
+    """A label read gives its clock stop count with its partition."""
+
+    assert read_label(tmp_path, astrometry=True).clock_count_sclk == COUNT_SCLK
+
+
+def test_clock_count_sclk_from_the_image_number(tmp_path: pathlib.Path) -> None:
+    """A count that comes from IMAGE_NUMBER is given, though the label gives no stop
+    count."""
+
+    obs = read_label(tmp_path, label={'SPACECRAFT_CLOCK_STOP_COUNT': None},
+                     astrometry=True)
+    assert 'spacecraft_clock_stop_count' not in obs.subfields
+    assert obs.clock_count_sclk == COUNT_SCLK
+
+
+def test_clock_count_sclk_from_the_file_name(tmp_path: pathlib.Path) -> None:
+    """A count that comes from the name of the image file, for a header with FDS
+    00000.00, is given."""
+
+    obs = read_image(tmp_path, header={'LAB02': lab02(fds='00000.00')}, astrometry=True)
+    assert 'spacecraft_clock_stop_count' not in obs.subfields
+    assert obs.clock_count_sclk == COUNT_SCLK
+
+
+def test_clock_count_sclk_from_a_row() -> None:
+    """A row of an index gives its clock stop count with its partition."""
+
+    assert from_row().clock_count_sclk == COUNT_SCLK
+
+
+def test_clock_count_sclk_is_the_ticks_of_the_record_lookup(
+        tmp_path: pathlib.Path, fake_spice: FakeSpice) -> None:
+    """The text encodes to the ticks at which the C kernels are searched."""
+
+    obs = read_label(tmp_path, astrometry=True)
+    [(_, ticks, _, _)] = fake_spice.ckgp
+    assert fake_scencd(-31, obs.clock_count_sclk) == ticks
+
+
+def test_clock_count_sclk_of_voyager_2() -> None:
+    """A Voyager 2 row's count is decoded with the clock of Voyager 2, in the partition
+    of its imaging periods."""
+
+    obs = from_row(STOP_TIME=None, IMAGE_TIME='UNK', INSTRUMENT_HOST_NAME='VOYAGER 2',
+                   SPACECRAFT_CLOCK_STOP_COUNT='38333:25:001')
+    assert obs.clock_count_sclk == '2/38333:25:001'
+
+
+def test_clock_count_sclk_outside_the_imaging_periods_is_absent(
+        tmp_path: pathlib.Path) -> None:
+    """A count that falls in no imaging period gives no subfield."""
+
+    obs = read_label(tmp_path, label={'SPACECRAFT_CLOCK_STOP_COUNT': '"20000:00:001"'},
+                     astrometry=True)
+    assert 'clock_count_sclk' not in obs.subfields
+
+
+def test_clock_count_sclk_ignores_overrides(tmp_path: pathlib.Path) -> None:
+    """Cadence, timeshift and frame overrides leave the count unchanged."""
+
+    obs = read_label(tmp_path, cadence=oops.cadence.SnapCadence(PARTITION_EPOCHS[3], 6.),
+                     timeshift=(30., 'T'),
+                     frame=oops.frame.Cmatrix(oops.Matrix3.IDENTITY), astrometry=True)
+    assert obs.clock_count_sclk == COUNT_SCLK
+
+##########################################################################################
 # Overrides
 ##########################################################################################
 

@@ -357,7 +357,8 @@ class VoyagerISS(oops.Host):
                 instrument, such as a :class:`~oops.frame.Cmatrix`, used as it is given.
                 The subfields that describe the image's SPICE pointing,
                 `spice_frame_name`, `spice_frame_id`, `spice_to_frame`, `ck_object_id`,
-                `ck_sclk_id` and `spice_frame_is_frozen`, do not change with it.
+                `ck_sclk_id`, `spice_frame_is_frozen` and `clock_count_sclk`, do not
+                change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
@@ -791,7 +792,8 @@ class VoyagerISS(oops.Host):
                 instrument, such as a :class:`~oops.frame.Cmatrix`, used as it is given.
                 The subfields that describe the image's SPICE pointing,
                 `spice_frame_name`, `spice_frame_id`, `spice_to_frame`, `ck_object_id`,
-                `ck_sclk_id` and `spice_frame_is_frozen`, do not change with it.
+                `ck_sclk_id`, `spice_frame_is_frozen` and `clock_count_sclk`, do not
+                change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the FOV of every observation.
             calibrations (oops.Calibration | list[oops.Calibration], optional): The
@@ -850,9 +852,17 @@ class VoyagerISS(oops.Host):
               fixed :class:`~oops.frame.Cmatrix`; False if they do not, so that the
               frame is the camera's :class:`~oops.frame.SpiceFrame`, and using it raises
               the error of SPICE that names its error code.
-              Like `spice_frame_name`, `spice_frame_id` and `spice_to_frame`, these
-              describe the image's SPICE pointing, so a `frame` override does not change
-              them.
+            - `clock_count_sclk`: the clock stop count at which the host looks for that
+              record, as the text that the SPICE routine scdecd gives for its ticks,
+              partition included, such as "2/34502:01:001"; passed to scencd, it gives
+              those ticks. It is absent if the count falls in no partition, or in more
+              than one, within the periods in which the spacecraft imaged its planets;
+              then no record is looked for and `spice_frame_is_frozen` is False. Unlike
+              the exposure readings, it does not change with a `cadence` or `timeshift`
+              override.
+              Like `spice_frame_name`, `spice_frame_id` and `spice_to_frame`, this
+              subfield and the three above describe the image's SPICE pointing, so a
+              `frame` override does not change them.
             - `filepath`: the relative path VOLUME_NAME/FILE_SPECIFICATION_NAME, as the
               index gives it; `basename`: the last component of that path.
 
@@ -1028,7 +1038,8 @@ class VoyagerISS(oops.Host):
                     if_scale *= _V1_SATURN_IF_FACTOR
                 if_scale *= _V1_FILTER_IF_FACTORS.get(filter_, 1.)
 
-        (frame, frozen) = VoyagerISS._camera_frame(vgr, camera, count)
+        ticks = _Voyager.sclk_ticks(vgr, count)
+        (frame, frozen) = VoyagerISS._camera_frame(vgr, camera, ticks)
         params = {
             'cadence'     : oops.cadence.SnapCadence(tstop - texp, texp),
             'fov'         : fov,
@@ -1079,6 +1090,9 @@ class VoyagerISS(oops.Host):
         obs.insert_subfield('ck_object_id', _SCAN_PLATFORM_ID[vgr])
         obs.insert_subfield('ck_sclk_id', _Voyager.SPACECRAFT_IDS[vgr])
         obs.insert_subfield('spice_frame_is_frozen', frozen)
+        if ticks is not None:
+            obs.insert_subfield('clock_count_sclk',
+                                cspyce.scdecd(_Voyager.SPACECRAFT_IDS[vgr], ticks))
         return obs
 
     @staticmethod
@@ -1151,13 +1165,15 @@ class VoyagerISS(oops.Host):
         return cspyce.sct2e(_Voyager.SPACECRAFT_IDS[vgr], ticks)
 
     @staticmethod
-    def _camera_frame(vgr, camera, count):
+    def _camera_frame(vgr, camera, ticks):
         """The camera frame of an image.
 
         Parameters:
             vgr (int): The spacecraft number.
             camera (str): "NAC" or "WAC".
-            count (str): The spacecraft clock stop count.
+            ticks (float | None): The spacecraft clock stop count as clock ticks, from
+                :meth:`_Voyager.sclk_ticks`; None if the count falls in no partition, or
+                in more than one, within the imaging periods.
 
         Returns:
             tuple[oops.frame.Cmatrix | oops.frame.SpiceFrame, bool]: The frame and True,
@@ -1173,7 +1189,6 @@ class VoyagerISS(oops.Host):
         """
 
         camera_frame = f'VG{vgr}_ISS{camera[0]}A'
-        ticks = _Voyager.sclk_ticks(vgr, count)
         if ticks is not None:
             # cspyce raises OSError or RuntimeError, depending on its error action
             try:

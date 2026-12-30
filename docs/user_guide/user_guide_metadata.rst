@@ -174,9 +174,11 @@ value.
        (-31 or -32).
    * - ``spice_frame_is_frozen``
      - True when the frame is fixed from the image's own pointing record, False when it
-       is the camera's SPICE frame (see :doc:`user_guide_geometry`). This and the two
-       rows above describe the image's SPICE pointing, so a ``frame`` override does not
-       change them.
+       is the camera's SPICE frame (see :doc:`user_guide_geometry`).
+   * - ``clock_count_sclk``
+     - The clock stop count at which the host looks for the image's pointing record,
+       described below. This and the three rows above describe the image's SPICE
+       pointing, so a ``frame`` override does not change them.
    * - ``filepath``, ``basename``, ``image_url``, ``image_abspath``, ``label_url``,
        ``label_abspath``
      - The files read (see :doc:`user_guide_files`).
@@ -215,3 +217,21 @@ time falls outside every partition of the spacecraft's clock. Each of the three 
 decided on its own, so an exposure that begins before the first partition can have a
 midtime and an end reading but no start reading. These subfields are optional for a
 caller: the host of a mission without a spacecraft clock gives none of them.
+
+The clock count of the pointing
+===============================
+
+``clock_count_sclk`` is the spacecraft clock stop count at which the host looks for the
+image's pointing record in the C kernels (see :doc:`user_guide_geometry`). It is the
+text that the SPICE routine ``scdecd`` gives for the count's ticks, partition included,
+such as ``2/34502:01:001``, and the SPICE routine ``scencd`` turns it back into those
+ticks. The count is the one the host uses for the time: ``SPACECRAFT_CLOCK_STOP_COUNT``,
+else ``IMAGE_NUMBER``, else the count with which the name of the image file begins, so
+it is given even where ``spacecraft_clock_stop_count`` is absent. Its partition is the
+one in which the count falls within the periods in which the spacecraft imaged its
+planets.
+
+The subfield is absent when the count falls within those periods in no partition or in
+more than one. Then the host looks for no record, and ``spice_frame_is_frozen`` is
+False. Like the other subfields of the image's SPICE pointing, it does not change with a
+``cadence``, ``timeshift`` or ``frame`` override.
