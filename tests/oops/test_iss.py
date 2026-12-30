@@ -1371,13 +1371,15 @@ def test_clock_count_sclk_is_the_ticks_of_the_record_lookup(
     assert fake_scencd(-31, obs.clock_count_sclk) == ticks
 
 
-def test_clock_count_sclk_of_voyager_2() -> None:
+def test_clock_count_sclk_of_voyager_2(fake_spice: FakeSpice) -> None:
     """A Voyager 2 row's count is decoded with the clock of Voyager 2, in the partition
-    of its imaging periods."""
+    of its imaging periods, from the ticks at which the C kernels are searched."""
 
     obs = from_row(STOP_TIME=None, IMAGE_TIME='UNK', INSTRUMENT_HOST_NAME='VOYAGER 2',
                    SPACECRAFT_CLOCK_STOP_COUNT='38333:25:001')
     assert obs.clock_count_sclk == '2/38333:25:001'
+    [(_, ticks, _, _)] = fake_spice.ckgp
+    assert fake_spice.scdecd == [(-32, ticks)]
 
 
 def test_clock_count_sclk_outside_the_imaging_periods_is_absent(

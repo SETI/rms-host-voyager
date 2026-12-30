@@ -237,6 +237,8 @@ class FakeSpice:
         loads (list[tuple[str, pathlib.Path]]): Each `cspyce.unload` and `cspyce.furnsh`,
             as ("unload" or "furnsh", the kernel's local path).
         sce2s (list[tuple[int, float]]): The (spacecraft ID, time) of each `cspyce.sce2s`.
+        scdecd (list[tuple[int, float]]): The (spacecraft ID, ticks) of each
+            `cspyce.scdecd`.
     """
 
     leap_seconds: int = 0
@@ -250,6 +252,7 @@ class FakeSpice:
     spice_frames: list[str] = field(default_factory=list)
     loads: list[tuple[str, pathlib.Path]] = field(default_factory=list)
     sce2s: list[tuple[int, float]] = field(default_factory=list)
+    scdecd: list[tuple[int, float]] = field(default_factory=list)
 
 
 @pytest.fixture(autouse=True)
@@ -327,13 +330,17 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
         fake.sce2s.append((naif_id, tdb))
         return fake_sce2s(naif_id, tdb)
 
+    def scdecd(naif_id: int, ticks: float) -> str:
+        fake.scdecd.append((naif_id, ticks))
+        return fake_scdecd(naif_id, ticks)
+
     monkeypatch.setattr(oops.spice, 'load_leap_seconds', load_leap_seconds)
     monkeypatch.setattr(oops.Body, 'define_solar_system', staticmethod(define_solar_system))
     monkeypatch.setattr(oops.path, 'SpicePath', spice_path)
     monkeypatch.setattr(oops.frame.SpiceFrame, 'get', staticmethod(spice_frame))
     monkeypatch.setattr(cspyce, 'scencd', fake_scencd)
     monkeypatch.setattr(cspyce, 'sct2e', fake_sct2e)
-    monkeypatch.setattr(cspyce, 'scdecd', fake_scdecd)
+    monkeypatch.setattr(cspyce, 'scdecd', scdecd)
     monkeypatch.setattr(cspyce, 'sce2s', sce2s)
     monkeypatch.setattr(cspyce, 'scpart', scpart)
     monkeypatch.setattr(cspyce, 'ckgp', ckgp)

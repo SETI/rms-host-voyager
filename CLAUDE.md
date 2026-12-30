@@ -105,8 +105,10 @@ stubs described below.
 - `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` are
   `cspyce.sce2s` of the built observation's `time[0]`, `midtime` and `time[1]`, so they
   follow a `cadence` or `timeshift` override; `_Voyager.insert_exposure_sclk()` inserts
-  them from `_make_snapshot()`. A subfield is left out where `sce2s` raises `ValueError`
-  (a time outside the clock's partitions); a `KeyError` (no clock kernel) propagates.
+  them from `_make_snapshot()`. A subfield is left out only where `sce2s` reports
+  `SPICE(VALUEOUTOFRANGE)` (a time outside the clock's partitions), as `ValueError` or
+  `RuntimeError` depending on cspyce's error action. Every other clock error propagates,
+  such as a missing clock kernel (`KeyError`, or `RuntimeError` under the RUNTIME action).
   `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` stay the label's text.
 - `from_index()` returns a generator expression over `Host._index_rows()` (pairing by
   position, `INDEX_FILE_KEY` and `SUPPLEMENT_FILE_KEY` on `VOLUME_NAME`), so call-time

@@ -431,7 +431,8 @@ class VoyagerISS(oops.Host):
         Raises:
             FileNotFoundError: If the file, or unless `astrometry` is True the image file
                 a PDS3 label names, does not exist.
-            KeyError: If the spacecraft's clock kernel is not loaded.
+            KeyError | RuntimeError: If the spacecraft's clock kernel is not loaded; the
+                type depends on the error action of cspyce.
             TypeError: If a keyword argument is not one of those listed.
             oops.host.HostFormatError: If no source read gives a spacecraft clock count
                 and the name of the image file does not begin with one, or if no source
@@ -878,8 +879,9 @@ class VoyagerISS(oops.Host):
         Raises:
             FileNotFoundError: If a `supplement` that is given does not exist, when the
                 call is made; if a table file does not exist, when the iteration starts.
-            KeyError: When the iteration reaches a row, if its spacecraft's clock kernel
-                is not loaded.
+            KeyError | RuntimeError: When the iteration reaches a row, if its
+                spacecraft's clock kernel is not loaded; the type depends on the error
+                action of cspyce.
             TypeError: If a keyword argument is not one of those listed.
             oops.host.HostFormatError: When the iteration reaches a row without a time
                 whose clock count does not fall in exactly one partition within those
