@@ -339,11 +339,11 @@ class _Voyager:
 
         The subfields `exposure_start_sclk`, `exposure_midtime_sclk` and
         `exposure_end_sclk` are the spacecraft clock at ``obs.time[0]``, ``obs.midtime``
-        and ``obs.time[1]``, the start, the middle and the end of the observation's
-        exposure as built, after any `cadence` or `timeshift` override. Each is the text
-        that ``cspyce.sce2s`` gives for its time with the clock of spacecraft `vgr`, -31
-        for Voyager 1 or -32 for Voyager 2, partition included, such as "2/34502:01:001".
-        A subfield is left out when the clock kernel does not cover its time, which
+        and ``obs.time[1]``, the start, the middle and the end of the observation as
+        built, after any `cadence` or `timeshift` override. Each is the text that
+        ``cspyce.sce2s`` gives for its time with the clock of spacecraft `vgr`, -31 for
+        Voyager 1 or -32 for Voyager 2, partition included, such as "2/34502:01:001". A
+        subfield is left out when the clock kernel does not cover its time, which
         ``cspyce.sce2s`` reports as SPICE(VALUEOUTOFRANGE); each of the three is decided
         on its own.
 

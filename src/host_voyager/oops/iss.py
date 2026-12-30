@@ -837,11 +837,11 @@ class VoyagerISS(oops.Host):
               which do not mark the exposure: the stop count is the count of the readout
               frame, and the start count is often absent.
             - `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`: the
-              spacecraft clock at the start, the middle and the end of the observation's
-              exposure, after any `cadence` or `timeshift` override, as the text that
-              ``cspyce.sce2s`` gives for each time, partition included, such as
-              "2/34502:01:001". Each is absent when the clock kernel does not cover its
-              time. These, not the label's counts, mark the exposure.
+              spacecraft clock at the observation's start, middle and end, its times
+              `time[0]`, `midtime` and `time[1]`, after any `cadence` or `timeshift`
+              override, as the text that ``cspyce.sce2s`` gives for each time, partition
+              included, such as "2/34502:01:001". Each is absent when the clock kernel
+              does not cover its time. These, not the label's counts, mark the exposure.
             - `spice_kernels`: the basenames of the furnished SPICE kernels that apply to
               the observation, the C kernels left out if `frame` is given.
             - `spice_to_frame` (the identity matrix), `spice_frame_name` ("VG1_ISSNA",

@@ -121,8 +121,8 @@ caller that wants the file joins the path with its own copy of the archive. Read
 index never opens or retrieves an image file.
 
 ``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk``
-    The spacecraft clock at the start, the middle, and the end of the row's own
-    exposure, as for a file (see :doc:`user_guide_metadata`).
+    The spacecraft clock at the start, the middle, and the end of the row's observation,
+    as for a file (see :doc:`user_guide_metadata`).
 
 A row whose image has no pointing record in the C kernels still gives a Snapshot, whose
 frame raises the SPICE error when it is used (see :doc:`user_guide_geometry`).

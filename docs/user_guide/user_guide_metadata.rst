@@ -159,8 +159,7 @@ value.
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
      - The clock counts of the labels, described below.
    * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
-     - The spacecraft clock at the start, the middle, and the end of the exposure,
-       described below.
+     - The spacecraft clock at the observation's start, middle, and end, described below.
    * - ``spice_kernels``
      - The basenames of the furnished SPICE kernels that apply to the observation: those
        of the planet of the encounter, or of every planet with ``return_all_planets``,
@@ -205,13 +204,15 @@ The spacecraft clock of the exposure
 ====================================
 
 ``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk`` are the
-spacecraft clock at the start, the middle, and the end of the observation's exposure, at
-its times as built, after any ``cadence`` or ``timeshift`` override. Each is the text
-that cspyce's ``sce2s`` gives for that time in seconds TDB with the clock of the image's
-spacecraft, -31 for Voyager 1 or -32 for Voyager 2, unchanged and with its partition,
-such as ``2/34502:01:001``. These three, not the label's counts, mark the exposure. The
-label's stop count is that of the frame in which the camera read out the image, as
-described above.
+spacecraft clock at the observation's start, middle, and end, at its times as built, from
+its :attr:`~oops.Observation.time` and :attr:`~oops.Observation.midtime`, after any
+``cadence`` or ``timeshift`` override. For the Snapshot of an image these are the start,
+the middle, and the end of its one exposure. Each is the text that cspyce's ``sce2s``
+gives for that time in seconds TDB with the clock of the image's spacecraft, -31 for
+Voyager 1 or -32 for Voyager 2, unchanged and with its partition, such as
+``2/34502:01:001``. These three, not the label's counts, mark the exposure. The label's
+stop count is that of the frame in which the camera read out the image, as described
+above.
 
 A subfield is absent when the clock kernel does not cover its time, that is, when the
 time falls outside every partition of the clock, and each of the three is decided on its

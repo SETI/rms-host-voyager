@@ -32,8 +32,8 @@ Reading an image file
     The file is not a Voyager ISS image or label.
 
 :exc:`KeyError`
-    No spacecraft clock kernel is furnished, so that the spacecraft clock of the
-    exposure cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
+    No spacecraft clock kernel is furnished, so that the clock readings of the
+    observation cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
     ``RUNTIME`` error action this error is a :exc:`RuntimeError` instead.
 
 :exc:`TypeError`
