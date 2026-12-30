@@ -157,7 +157,10 @@ value.
      - The factor that converts the product's data to I/F (see
        :doc:`user_guide_products`).
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
-     - The clock counts, described below.
+     - The clock counts of the labels, described below.
+   * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
+     - The spacecraft clock at the start, the midtime, and the end of the exposure,
+       described below.
    * - ``spice_kernels``
      - The basenames of the furnished SPICE kernels that apply to the observation: those
        of the planet of the encounter, or of every planet with ``return_all_planets``,
@@ -191,3 +194,24 @@ stop count is the image's FDS count, which also begins the name of the image fil
 The VICAR header gives only the stop count, as the FDS count ``34502.01`` in its
 ``LAB02`` line, which the host writes in the label's form. A start count comes only from
 the PDS3 label or the supplemental index.
+
+These counts do not mark the exposure. The stop count is the count of the frame in which
+the camera read out the image, which can be whole FDS minutes after the shutter closed,
+and the start count is often absent.
+
+The spacecraft clock of the exposure
+====================================
+
+``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk`` are the
+spacecraft clock at the start, the midtime, and the end of the observation's own
+exposure. These, not the label's counts, mark the exposure. Each is the text that the
+SPICE routine ``sce2s`` gives for the time, with the clock of the image's spacecraft
+(-31 for Voyager 1, -32 for Voyager 2), partition included, such as ``2/34502:01:001``.
+The times are those of the observation as it is built, after any ``cadence`` or
+``timeshift`` override, whether they came from the labels or from the clock count.
+
+A subfield is absent when the clock kernel does not cover its time, that is, when the
+time falls outside every partition of the spacecraft's clock. Each of the three is
+decided on its own, so an exposure that begins before the first partition can have a
+midtime and an end reading but no start reading. These subfields are optional for a
+caller: the host of a mission without a spacecraft clock gives none of them.

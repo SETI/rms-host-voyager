@@ -82,6 +82,20 @@ def fake_sct2e(naif_id: int, ticks: float) -> float:
     return float(PARTITION_EPOCHS[int(partition)] + within * FDS_TICK)
 
 
+def fake_sce2s(naif_id: int, tdb: float) -> str:
+    """The fake clock reading at a time in seconds TDB, "p/hhhhh:mm:ddd", rounded to the
+    nearest tick; a time outside partitions 2 and 3, each one clock cycle long, raises
+    ValueError as SPICE does."""
+
+    assert naif_id in (-31, -32), f'unexpected spacecraft ID {naif_id}'
+    for (partition, epoch) in PARTITION_EPOCHS.items():
+        if epoch <= tdb < epoch + CYCLE_SECONDS:
+            (minutes, ticks) = divmod(round((tdb - epoch) / FDS_TICK), 800)
+            (hours, minutes) = divmod(minutes, 60)
+            return f'{partition}/{hours:05d}:{minutes:02d}:{ticks + 1:03d}'
+    raise ValueError(f'SPICE(VALUEOUTOFRANGE) -- sce2s -- {tdb} is not in a partition')
+
+
 def rotation(axis: int, angle: float) -> np.ndarray:
     """The 3x3 matrix rotating coordinates by `angle` about the given axis."""
 
@@ -212,6 +226,7 @@ class FakeSpice:
         spice_frames (list[str]): The name given to each `SpiceFrame.get`.
         loads (list[tuple[str, pathlib.Path]]): Each `cspyce.unload` and `cspyce.furnsh`,
             as ("unload" or "furnsh", the kernel's local path).
+        sce2s (list[tuple[int, float]]): The (spacecraft ID, time) of each `cspyce.sce2s`.
     """
 
     leap_seconds: int = 0
@@ -224,6 +239,7 @@ class FakeSpice:
     pxform: list[tuple[str, str]] = field(default_factory=list)
     spice_frames: list[str] = field(default_factory=list)
     loads: list[tuple[str, pathlib.Path]] = field(default_factory=list)
+    sce2s: list[tuple[int, float]] = field(default_factory=list)
 
 
 @pytest.fixture(autouse=True)
@@ -248,10 +264,11 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     Loading the leap seconds, defining the Solar System, and loading or unloading a
     kernel through cspyce only record the call, and a
     SpicePath becomes a FixedPath near the Solar System barycenter. The spacecraft clock
-    follows the fake FDS clock above, every count has a C-kernel record given by
-    :func:`record_matrix` unless its ticks are in `missing`, and each camera is rotated
-    by PLATFORM_TO_CAMERA_ANGLE about the x-axis from its scan platform. A camera's
-    SpiceFrame is a Cmatrix rotated by SPICE_FRAME_ANGLE about the z-axis. The Path and
+    follows the fake FDS clock above, from count to time and from time to count, every
+    count has a C-kernel record given by :func:`record_matrix` unless its ticks are in
+    `missing`, and each camera is rotated by PLATFORM_TO_CAMERA_ANGLE about the x-axis
+    from its scan platform. A camera's SpiceFrame is a Cmatrix rotated by
+    SPICE_FRAME_ANGLE about the z-axis. The Path and
     Frame registries, caches, and waypoint and wayframe pools are copied so that paths
     and frames made by one test never reach another.
     """
@@ -295,12 +312,17 @@ def fake_spice(monkeypatch: pytest.MonkeyPatch) -> FakeSpice:
     def unload(path: pathlib.Path) -> None:
         fake.loads.append(('unload', path))
 
+    def sce2s(naif_id: int, tdb: float) -> str:
+        fake.sce2s.append((naif_id, tdb))
+        return fake_sce2s(naif_id, tdb)
+
     monkeypatch.setattr(oops.spice, 'load_leap_seconds', load_leap_seconds)
     monkeypatch.setattr(oops.Body, 'define_solar_system', staticmethod(define_solar_system))
     monkeypatch.setattr(oops.path, 'SpicePath', spice_path)
     monkeypatch.setattr(oops.frame.SpiceFrame, 'get', staticmethod(spice_frame))
     monkeypatch.setattr(cspyce, 'scencd', fake_scencd)
     monkeypatch.setattr(cspyce, 'sct2e', fake_sct2e)
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
     monkeypatch.setattr(cspyce, 'scpart', scpart)
     monkeypatch.setattr(cspyce, 'ckgp', ckgp)
     monkeypatch.setattr(cspyce, 'pxform', pxform)

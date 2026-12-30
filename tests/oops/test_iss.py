@@ -14,7 +14,7 @@ import numpy as np
 import oops
 import pytest
 from conftest import (CLOCK_COUNT, GEOMED_VICAR, HEADER_LINES, IF_LINE, INDEX,
-                      INDEX_ROWS, LINES,
+                      INDEX_ROWS, LINES, PARTITION_EPOCHS,
                       RAW_LABEL, SPICE_FRAME_ANGLE, STOP_TIME, SUPPLEMENT, FakeSpice,
                       FakeSpiceDB, camera_matrix, fake_scencd, fake_sct2e, image_array,
                       rotation, write_image,
@@ -118,7 +118,8 @@ def from_row(**changes: Any) -> Any:
     keyword named for a from_index argument is passed to it."""
 
     arguments = {key: changes.pop(key) for key in list(changes)
-                 if key in ('frame', 'select', 'return_all_planets', 'target')}
+                 if key in ('frame', 'select', 'return_all_planets', 'target',
+                            'cadence', 'timeshift')}
     row = {key: value for (key, value) in (ROW | changes).items() if value is not None}
     (obs,) = VoyagerISS.from_index(INDEX, row_dicts=[row], **arguments)
     return obs
@@ -1140,6 +1141,154 @@ def test_calibrations_override(tmp_path: pathlib.Path) -> None:
     calib = oops.calibration.FlatCalib('DN', 2.)
     obs = read_label(tmp_path, calibrations=[calib], astrometry=True)
     assert obs.calibrations == [calib]
+
+##########################################################################################
+# Spacecraft clock of the exposure
+##########################################################################################
+
+# The fake clock readings of C3450201's exposure, which ends at STOP_TIME, the time of the
+# count 34502:01:001 in partition 2, and lasts 1.92 s, 32 ticks
+START_SCLK = '2/34502:00:769'
+MIDTIME_SCLK = '2/34502:00:785'
+END_SCLK = '2/34502:01:001'
+
+# The names of the three subfields
+SCLK_KEYS = ('exposure_start_sclk', 'exposure_midtime_sclk', 'exposure_end_sclk')
+
+
+def test_exposure_sclk_from_a_label(tmp_path: pathlib.Path) -> None:
+    """A label read gives the clock at the start, midtime and end of the exposure, as
+    sce2s writes it, partition included."""
+
+    obs = read_label(tmp_path, astrometry=True)
+    assert obs.exposure_start_sclk == START_SCLK
+    assert obs.exposure_midtime_sclk == MIDTIME_SCLK
+    assert obs.exposure_end_sclk == END_SCLK
+
+
+def test_exposure_sclk_from_an_image_file(tmp_path: pathlib.Path) -> None:
+    """An image file alone gives the clock at its header's time, to the second."""
+
+    obs = read_image(tmp_path, astrometry=True)
+    assert obs.exposure_end_sclk == END_SCLK
+
+
+def test_exposure_sclk_from_a_row() -> None:
+    """A row of an index gives the clock of its exposure."""
+
+    obs = from_row()
+    assert obs.exposure_start_sclk == START_SCLK
+    assert obs.exposure_midtime_sclk == MIDTIME_SCLK
+    assert obs.exposure_end_sclk == END_SCLK
+
+
+def test_exposure_sclk_from_the_index_file() -> None:
+    """The first row of the index ends at 04:21:22.00, two FDS hours before
+    C3450201."""
+
+    obs = next(VoyagerISS.from_index(INDEX))
+    assert obs.exposure_end_sclk == '2/34500:01:001'
+
+
+@pytest.mark.parametrize(('vgr', 'naif_id'), [(1, -31), (2, -32)])
+def test_exposure_sclk_uses_the_clock_of_the_label_spacecraft(
+        tmp_path: pathlib.Path, fake_spice: FakeSpice, vgr: int, naif_id: int) -> None:
+    """Every reading of a label's image is made with its own spacecraft's clock."""
+
+    read_label(tmp_path, label={'INSTRUMENT_HOST_NAME': f'"VOYAGER {vgr}"'},
+               astrometry=True)
+    assert [sclk_id for (sclk_id, _) in fake_spice.sce2s] == [naif_id] * 3
+
+
+@pytest.mark.parametrize(('vgr', 'naif_id'), [(1, -31), (2, -32)])
+def test_exposure_sclk_uses_the_clock_of_the_row_spacecraft(
+        fake_spice: FakeSpice, vgr: int, naif_id: int) -> None:
+    """Every reading of a row is made with its own spacecraft's clock."""
+
+    from_row(INSTRUMENT_HOST_NAME=f'VOYAGER {vgr}')
+    assert [sclk_id for (sclk_id, _) in fake_spice.sce2s] == [naif_id] * 3
+
+
+def test_exposure_sclk_reads_the_exposure_times(tmp_path: pathlib.Path,
+                                                fake_spice: FakeSpice) -> None:
+    """The readings are made at the start, the midtime and the end of the exposure, as
+    floats."""
+
+    obs = read_label(tmp_path, astrometry=True)
+    assert fake_spice.sce2s == [(-31, obs.time[0]), (-31, obs.midtime),
+                                (-31, obs.time[1])]
+
+
+def test_exposure_sclk_of_a_time_from_the_clock_count() -> None:
+    """A row whose time comes from its clock count gives that count back at the end of
+    the exposure, in its partition."""
+
+    obs = from_row(STOP_TIME=None, IMAGE_TIME='UNK',
+                   SPACECRAFT_CLOCK_STOP_COUNT='34502:02:001')
+    assert obs.exposure_end_sclk == '2/34502:02:001'
+
+
+def test_exposure_sclk_follows_a_cadence_override(tmp_path: pathlib.Path) -> None:
+    """A cadence override that begins at partition 3 gives readings in partition 3."""
+
+    cadence = oops.cadence.SnapCadence(PARTITION_EPOCHS[3], 6.)
+    obs = read_label(tmp_path, cadence=cadence, astrometry=True)
+    assert obs.exposure_start_sclk == '3/00000:00:001'
+    assert obs.exposure_midtime_sclk == '3/00000:00:051'
+    assert obs.exposure_end_sclk == '3/00000:00:101'
+
+
+def test_exposure_sclk_follows_a_timeshift(tmp_path: pathlib.Path) -> None:
+    """A time shift of 30 s, 500 ticks, moves every reading by it."""
+
+    obs = read_label(tmp_path, timeshift=(30., 'T'), astrometry=True)
+    assert obs.exposure_start_sclk == '2/34502:01:469'
+    assert obs.exposure_midtime_sclk == '2/34502:01:485'
+    assert obs.exposure_end_sclk == '2/34502:01:501'
+
+
+def test_exposure_sclk_of_a_row_follows_a_timeshift() -> None:
+    """A row's readings move with a time shift too."""
+
+    assert from_row(timeshift=(30., 'T')).exposure_end_sclk == '2/34502:01:501'
+
+
+def test_exposure_sclk_outside_the_clock_is_absent(tmp_path: pathlib.Path) -> None:
+    """An exposure that begins 10 s before the first partition has no start reading, and
+    its midtime and end readings are still given."""
+
+    cadence = oops.cadence.SnapCadence(PARTITION_EPOCHS[2] - 10., 24.)
+    obs = read_label(tmp_path, cadence=cadence, astrometry=True)
+    assert 'exposure_start_sclk' not in obs.subfields
+    assert obs.exposure_midtime_sclk == '2/00000:00:034'
+    assert obs.exposure_end_sclk == '2/00000:00:234'
+
+
+def test_exposure_sclk_of_a_row_outside_the_clock_is_absent() -> None:
+    """A row whose exposure falls outside every partition has none of the readings."""
+
+    obs = from_row(cadence=oops.cadence.SnapCadence(PARTITION_EPOCHS[2] - 100., 10.))
+    assert sorted(set(SCLK_KEYS) & set(obs.subfields)) == []
+
+
+def test_exposure_sclk_without_a_clock_kernel(tmp_path: pathlib.Path,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no clock kernel loaded, the KeyError of sce2s is raised."""
+
+    def sce2s(naif_id: int, tdb: float) -> str:
+        raise KeyError('SPICE(KERNELVARNOTFOUND) -- sce2s -- SCLK_DATA_TYPE_31')
+
+    monkeypatch.setattr(cspyce, 'sce2s', sce2s)
+    with pytest.raises(KeyError, match=re.escape('SPICE(KERNELVARNOTFOUND)')):
+        read_label(tmp_path, astrometry=True)
+
+
+def test_exposure_sclk_leaves_the_label_counts(tmp_path: pathlib.Path) -> None:
+    """The label's counts keep the label's text beside the exposure readings."""
+
+    obs = read_label(tmp_path, astrometry=True)
+    assert obs.spacecraft_clock_start_count == '34502:00:768'
+    assert obs.spacecraft_clock_stop_count == CLOCK_COUNT
 
 ##########################################################################################
 # Overrides

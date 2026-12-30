@@ -333,6 +333,40 @@ class _Voyager:
 
         return inside[0] if len(inside) == 1 else None
 
+    @staticmethod
+    def insert_exposure_sclk(obs, vgr):
+        """Insert the spacecraft clock readings of an observation's exposure.
+
+        The subfields `exposure_start_sclk`, `exposure_midtime_sclk` and
+        `exposure_end_sclk` are the spacecraft clock at the start, the midtime and the end
+        of the observation's own exposure, its times as built, after any override of the
+        cadence or time shift. Each is the text that the SPICE routine sce2s gives for the
+        time in seconds TDB, with the clock of the spacecraft, partition included, such as
+        "2/34502:01:001". A subfield whose time the clock kernel does not cover, for
+        which sce2s raises ValueError, is not inserted; each of the three is decided on
+        its own. The clock kernels must have been furnished, by :meth:`load_instruments`.
+
+        Parameters:
+            obs (oops.Observation): The observation, which is given the subfields.
+            vgr (int): The spacecraft number, 1 or 2.
+
+        Raises:
+            KeyError: If the clock kernel of the spacecraft is not loaded.
+        """
+
+        naif_id = _Voyager.SPACECRAFT_IDS[vgr]
+        times = {
+            'exposure_start_sclk'  : obs.time[0],
+            'exposure_midtime_sclk': obs.midtime,
+            'exposure_end_sclk'    : obs.time[1],
+        }
+        for (key, tdb) in times.items():
+            try:
+                sclk = cspyce.sce2s(naif_id, float(tdb))
+            except ValueError:
+                continue
+            obs.insert_subfield(key, sclk)
+
 
 # The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
 # or the text between them, in which a unit such as <KM/(S*S)> is one part of its

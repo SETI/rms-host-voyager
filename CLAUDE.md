@@ -100,6 +100,12 @@ stubs described below.
   of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else
   `IMAGE_NUMBER`, else the C-number of the file name.
+- `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` are
+  `cspyce.sce2s` of the built observation's `time[0]`, `midtime` and `time[1]`, so they
+  follow a `cadence` or `timeshift` override; `_Voyager.insert_exposure_sclk()` inserts
+  them from `_make_snapshot()`. A subfield is left out where `sce2s` raises `ValueError`
+  (a time outside the clock's partitions); a `KeyError` (no clock kernel) propagates.
+  `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` stay the label's text.
 - `from_index()` returns a generator expression over `Host._index_rows()` (pairing by
   position, `INDEX_FILE_KEY` and `SUPPLEMENT_FILE_KEY` on `VOLUME_NAME`), so call-time
   errors surface at the call. The supplement is optional (`require_supplement` only for
