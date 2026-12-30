@@ -102,13 +102,14 @@ stubs described below.
   of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else
   `IMAGE_NUMBER`, else the C-number of the file name.
-- `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk` are
-  `cspyce.sce2s` of the built observation's `time[0]`, `midtime` and `time[1]`, so they
-  follow a `cadence` or `timeshift` override; `_Voyager.insert_exposure_sclk()` inserts
-  them from `_make_snapshot()`. A subfield is left out only where `sce2s` reports
-  `SPICE(VALUEOUTOFRANGE)` (a time outside the clock's partitions), as `ValueError` or
-  `RuntimeError` depending on cspyce's error action. Every other clock error propagates,
-  such as a missing clock kernel (`KeyError`, or `RuntimeError` under the RUNTIME action).
+- `_Voyager.insert_exposure_sclk()`, called from `_make_snapshot()`, inserts
+  `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`: the text of
+  `cspyce.sce2s(_Voyager.SPACECRAFT_IDS[vgr], t)` for `obs.time[0]`, `obs.midtime` and
+  `obs.time[1]` of the observation as built, so they follow a `cadence` or `timeshift`
+  override. A subfield is left out only where `sce2s` reports `SPICE(VALUEOUTOFRANGE)` (a
+  time outside the clock's partitions), as `ValueError` or `RuntimeError` depending on
+  cspyce's error action. Every other clock error propagates, such as a missing clock
+  kernel (`KeyError`, or `RuntimeError` under the RUNTIME action).
   `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` stay the label's text.
 - `from_index()` returns a generator expression over `Host._index_rows()` (pairing by
   position, `INDEX_FILE_KEY` and `SUPPLEMENT_FILE_KEY` on `VOLUME_NAME`), so call-time

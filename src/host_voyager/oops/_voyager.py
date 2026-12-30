@@ -338,40 +338,36 @@ class _Voyager:
         """Insert the spacecraft clock readings of an observation's exposure.
 
         The subfields `exposure_start_sclk`, `exposure_midtime_sclk` and
-        `exposure_end_sclk` are the spacecraft clock at the start, the midtime and the end
-        of the observation's own exposure, its times as built, after any override of the
-        cadence or time shift. Each is the text that the SPICE routine sce2s gives for the
-        time in seconds TDB, with the clock of the spacecraft, partition included, such as
-        "2/34502:01:001". A subfield whose time the clock kernel does not cover, for
-        which sce2s reports SPICE(VALUEOUTOFRANGE), is not inserted; each of the three is
-        decided on its own. The clock kernels must have been furnished, by
-        :meth:`load_instruments`.
+        `exposure_end_sclk` are the spacecraft clock at ``obs.time[0]``, ``obs.midtime``
+        and ``obs.time[1]``, the start, the middle and the end of the observation's
+        exposure as built, after any `cadence` or `timeshift` override. Each is the text
+        that ``cspyce.sce2s`` gives for its time with the clock of spacecraft `vgr`, -31
+        for Voyager 1 or -32 for Voyager 2, partition included, such as "2/34502:01:001".
+        A subfield is left out when the clock kernel does not cover its time, which
+        ``cspyce.sce2s`` reports as SPICE(VALUEOUTOFRANGE); each of the three is decided
+        on its own.
 
         Parameters:
             obs (oops.Observation): The observation, which is given the subfields.
             vgr (int): The spacecraft number, 1 or 2.
 
         Raises:
-            KeyError | RuntimeError: If the clock kernel of the spacecraft is not
-                loaded; the type depends on the error action of cspyce.
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
         """
 
-        naif_id = _Voyager.SPACECRAFT_IDS[vgr]
-        times = {
-            'exposure_start_sclk'  : obs.time[0],
-            'exposure_midtime_sclk': obs.midtime,
-            'exposure_end_sclk'    : obs.time[1],
-        }
-        for (key, tdb) in times.items():
+        for (name, tdb) in (('exposure_start_sclk'  , obs.time[0]),
+                            ('exposure_midtime_sclk', obs.midtime),
+                            ('exposure_end_sclk'    , obs.time[1])):
             # cspyce raises ValueError or RuntimeError, depending on its error action;
             # only SPICE(VALUEOUTOFRANGE), a time outside every partition, is skipped
             try:
-                sclk = cspyce.sce2s(naif_id, float(tdb))
+                sclk = cspyce.sce2s(_Voyager.SPACECRAFT_IDS[vgr], float(tdb))
             except (ValueError, RuntimeError) as err:
                 if 'SPICE(VALUEOUTOFRANGE)' not in str(err):
                     raise
                 continue
-            obs.insert_subfield(key, sclk)
+            obs.insert_subfield(name, sclk)
 
 
 # The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,

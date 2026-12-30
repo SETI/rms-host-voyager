@@ -31,6 +31,11 @@ Reading an image file
 :exc:`~oops.host.WrongHostError`
     The file is not a Voyager ISS image or label.
 
+:exc:`KeyError`
+    No spacecraft clock kernel is furnished, so that the spacecraft clock of the
+    exposure cannot be found (see :doc:`user_guide_metadata`). Under cspyce's
+    ``RUNTIME`` error action this error is a :exc:`RuntimeError` instead.
+
 :exc:`TypeError`
     A keyword argument is not one that the method accepts. This is Python's own error
     for an unexpected keyword argument.
@@ -110,7 +115,9 @@ It raises these when the iteration reaches the row concerned:
     iteration reaches the first row that is given.
 
 :exc:`KeyError`
-    A row lacks a column that ``filter`` names.
+    A row lacks a column that ``filter`` names, or no spacecraft clock kernel is
+    furnished. Under cspyce's ``RUNTIME`` error action the missing clock kernel is a
+    :exc:`RuntimeError` instead.
 
 The error of the SPICE toolkit
     A row has no time, and the clock kernel cannot convert its clock count.
