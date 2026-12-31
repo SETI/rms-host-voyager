@@ -98,6 +98,8 @@ stubs described below.
   checks pointing at load. `clock_count_sclk` publishes those ticks as `cspyce.scdecd`
   text, partition included, so a C-kernel writer can stamp records where `_camera_frame()`
   looks; it is absent when `sclk_ticks()` returns None, and no override changes it.
+  `ck_tolerance_ticks` publishes `_TICK_TOLERANCE` beside it, so such a writer reads the
+  tolerance rather than copying it.
 - The clock partition of a count is always the one the module constant `IMAGING_PERIODS`
   of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else

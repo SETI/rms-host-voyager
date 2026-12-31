@@ -1371,6 +1371,15 @@ def test_clock_count_sclk_is_the_ticks_of_the_record_lookup(
     assert fake_scencd(-31, obs.clock_count_sclk) == ticks
 
 
+def test_ck_tolerance_ticks_is_the_tolerance_of_the_record_lookup(
+        tmp_path: pathlib.Path, fake_spice: FakeSpice) -> None:
+    """The tolerance is the one with which the C kernels are searched."""
+
+    obs = read_label(tmp_path, astrometry=True)
+    [(_, _, tolerance, _)] = fake_spice.ckgp
+    assert obs.ck_tolerance_ticks == tolerance
+
+
 def test_clock_count_sclk_of_voyager_2(fake_spice: FakeSpice) -> None:
     """A Voyager 2 row's count is decoded with the clock of Voyager 2, in the partition
     of its imaging periods, from the ticks at which the C kernels are searched."""
@@ -1384,11 +1393,12 @@ def test_clock_count_sclk_of_voyager_2(fake_spice: FakeSpice) -> None:
 
 def test_clock_count_sclk_outside_the_imaging_periods_is_absent(
         tmp_path: pathlib.Path) -> None:
-    """A count that falls in no imaging period gives no subfield."""
+    """A count that falls in no imaging period gives no count and no tolerance."""
 
     obs = read_label(tmp_path, label={'SPACECRAFT_CLOCK_STOP_COUNT': '"20000:00:001"'},
                      astrometry=True)
     assert 'clock_count_sclk' not in obs.subfields
+    assert 'ck_tolerance_ticks' not in obs.subfields
 
 
 def test_clock_count_sclk_ignores_overrides(tmp_path: pathlib.Path) -> None:

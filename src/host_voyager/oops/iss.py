@@ -357,8 +357,8 @@ class VoyagerISS(oops.Host):
                 instrument, such as a :class:`~oops.frame.Cmatrix`, used as it is given.
                 The subfields that describe the image's SPICE pointing,
                 `spice_frame_name`, `spice_frame_id`, `spice_to_frame`, `ck_object_id`,
-                `ck_sclk_id`, `spice_frame_is_frozen` and `clock_count_sclk`, do not
-                change with it.
+                `ck_sclk_id`, `spice_frame_is_frozen`, `clock_count_sclk` and
+                `ck_tolerance_ticks`, do not change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the default FOV of the observing
                 instrument.
@@ -793,8 +793,8 @@ class VoyagerISS(oops.Host):
                 instrument, such as a :class:`~oops.frame.Cmatrix`, used as it is given.
                 The subfields that describe the image's SPICE pointing,
                 `spice_frame_name`, `spice_frame_id`, `spice_to_frame`, `ck_object_id`,
-                `ck_sclk_id`, `spice_frame_is_frozen` and `clock_count_sclk`, do not
-                change with it.
+                `ck_sclk_id`, `spice_frame_is_frozen`, `clock_count_sclk` and
+                `ck_tolerance_ticks`, do not change with it.
             cadence (oops.Cadence, optional): Override for the Cadence of the observation.
             fov (oops.FOV, optional): Override for the FOV of every observation.
             calibrations (oops.Calibration | list[oops.Calibration], optional): The
@@ -860,8 +860,11 @@ class VoyagerISS(oops.Host):
               then no record is looked for and `spice_frame_is_frozen` is False. Unlike
               the exposure readings, it does not change with a `cadence` or `timeshift`
               override.
+            - `ck_tolerance_ticks`: the tolerance, in clock ticks of 60 ms, within
+              which the host accepts a record at that count (20); present when
+              `clock_count_sclk` is. A C-kernel writer must stamp a record within it.
               Like `spice_frame_name`, `spice_frame_id` and `spice_to_frame`, this
-              subfield and the three above describe the image's SPICE pointing, so a
+              subfield and the four above describe the image's SPICE pointing, so a
               `frame` override does not change them.
             - `filepath`: the relative path VOLUME_NAME/FILE_SPECIFICATION_NAME, as the
               index gives it; `basename`: the last component of that path.
@@ -1093,6 +1096,7 @@ class VoyagerISS(oops.Host):
         if ticks is not None:
             obs.insert_subfield('clock_count_sclk',
                                 cspyce.scdecd(_Voyager.SPACECRAFT_IDS[vgr], ticks))
+            obs.insert_subfield('ck_tolerance_ticks', _TICK_TOLERANCE)
         return obs
 
     @staticmethod

@@ -174,10 +174,11 @@ value.
    * - ``spice_frame_is_frozen``
      - True when the frame is fixed from the image's own pointing record, False when it
        is the camera's SPICE frame (see :doc:`user_guide_geometry`).
-   * - ``clock_count_sclk``
+   * - ``clock_count_sclk``, ``ck_tolerance_ticks``
      - The clock stop count at which the host looks for the image's pointing record,
-       described below. This and the three rows above describe the image's SPICE
-       pointing, so a ``frame`` override does not change them.
+       and the tolerance of the lookup in clock ticks, described below. These and the
+       three rows above describe the image's SPICE pointing, so a ``frame`` override
+       does not change them.
    * - ``filepath``, ``basename``, ``image_url``, ``image_abspath``, ``label_url``,
        ``label_abspath``
      - The files read (see :doc:`user_guide_files`).
@@ -240,3 +241,8 @@ The subfield is absent when the count falls within those periods in no partition
 more than one. Then the host looks for no record, and ``spice_frame_is_frozen`` is
 False. Like the other subfields of the image's SPICE pointing, it does not change with a
 ``cadence``, ``timeshift`` or ``frame`` override.
+
+``ck_tolerance_ticks`` is the tolerance, in clock ticks of 60 ms, within which the host
+accepts a record at that count: 20, or 1.2 s. It is present exactly when
+``clock_count_sclk`` is. A program that writes a C kernel for these images must stamp
+each record within this many ticks of ``clock_count_sclk`` for the host to find it.
