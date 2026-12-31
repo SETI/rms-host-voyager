@@ -333,6 +333,42 @@ class _Voyager:
 
         return inside[0] if len(inside) == 1 else None
 
+    @staticmethod
+    def insert_exposure_sclk(obs, vgr):
+        """Insert the spacecraft clock readings of an observation's exposure.
+
+        The subfields `exposure_start_sclk`, `exposure_midtime_sclk` and
+        `exposure_end_sclk` are the spacecraft clock at ``obs.time[0]``, ``obs.midtime``
+        and ``obs.time[1]``, the start, the middle and the end of the observation as
+        built, after any `cadence` or `timeshift` override. Each is the text that
+        ``cspyce.sce2s`` gives for its time with the clock of spacecraft `vgr`, -31 for
+        Voyager 1 or -32 for Voyager 2, partition included, such as "2/34502:01:001". A
+        subfield is left out when the clock kernel does not cover its time, which
+        ``cspyce.sce2s`` reports as SPICE(VALUEOUTOFRANGE); each of the three is decided
+        on its own.
+
+        Parameters:
+            obs (oops.Observation): The observation, which is given the subfields.
+            vgr (int): The spacecraft number, 1 or 2.
+
+        Raises:
+            KeyError | RuntimeError: If no spacecraft clock kernel is furnished; the
+                type depends on the error action of cspyce.
+        """
+
+        for (name, tdb) in (('exposure_start_sclk'  , obs.time[0]),
+                            ('exposure_midtime_sclk', obs.midtime),
+                            ('exposure_end_sclk'    , obs.time[1])):
+            # cspyce raises ValueError or RuntimeError, depending on its error action;
+            # only SPICE(VALUEOUTOFRANGE), a time outside every partition, is skipped
+            try:
+                sclk = cspyce.sce2s(_Voyager.SPACECRAFT_IDS[vgr], float(tdb))
+            except (ValueError, RuntimeError) as err:
+                if 'SPICE(VALUEOUTOFRANGE)' not in str(err):
+                    raise
+                continue
+            obs.insert_subfield(name, sclk)
+
 
 # The parts of the source text of a PDS3 sequence or set: a quoted string, a delimiter,
 # or the text between them, in which a unit such as <KM/(S*S)> is one part of its

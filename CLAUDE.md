@@ -95,11 +95,24 @@ stubs described below.
   `STOP_TIME`. `_camera_frame()` calls `ckgp` at the count's ticks (tolerance 20); a
   record gives a fixed `Cmatrix` (`spice_frame_is_frozen` True), and no record gives the
   camera's `SpiceFrame` (False), which raises the cspyce error when it is used. Nothing
-  checks pointing at load.
+  checks pointing at load. `clock_count_sclk` publishes those ticks as `cspyce.scdecd`
+  text, partition included, so a C-kernel writer can stamp records where `_camera_frame()`
+  looks; it is absent when `sclk_ticks()` returns None, and no override changes it.
+  `ck_tolerance_ticks` publishes `_TICK_TOLERANCE` beside it, so such a writer reads the
+  tolerance rather than copying it.
 - The clock partition of a count is always the one the module constant `IMAGING_PERIODS`
   of `_voyager.py` gives (`sclk_ticks()` returns None otherwise). The time is `STOP_TIME`, else `IMAGE_TIME`,
   else the count's time through `sct2e`. The count is `SPACECRAFT_CLOCK_STOP_COUNT`, else
   `IMAGE_NUMBER`, else the C-number of the file name.
+- `_Voyager.insert_exposure_sclk()`, called from `_make_snapshot()`, inserts
+  `exposure_start_sclk`, `exposure_midtime_sclk` and `exposure_end_sclk`: the text of
+  `cspyce.sce2s(_Voyager.SPACECRAFT_IDS[vgr], t)` for `obs.time[0]`, `obs.midtime` and
+  `obs.time[1]` of the observation as built, so they follow a `cadence` or `timeshift`
+  override. A subfield is left out only where `sce2s` reports `SPICE(VALUEOUTOFRANGE)` (a
+  time outside the clock's partitions), as `ValueError` or `RuntimeError` depending on
+  cspyce's error action. Every other clock error propagates, such as a missing clock
+  kernel (`KeyError`, or `RuntimeError` under the RUNTIME action).
+  `spacecraft_clock_start_count` and `spacecraft_clock_stop_count` stay the label's text.
 - `from_index()` returns a generator expression over `Host._index_rows()` (pairing by
   position, `INDEX_FILE_KEY` and `SUPPLEMENT_FILE_KEY` on `VOLUME_NAME`), so call-time
   errors surface at the call. The supplement is optional (`require_supplement` only for

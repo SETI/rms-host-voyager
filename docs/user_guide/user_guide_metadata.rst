@@ -157,7 +157,9 @@ value.
      - The factor that converts the product's data to I/F (see
        :doc:`user_guide_products`).
    * - ``spacecraft_clock_start_count``, ``spacecraft_clock_stop_count``
-     - The clock counts, described below.
+     - The clock counts of the labels, described below.
+   * - ``exposure_start_sclk``, ``exposure_midtime_sclk``, ``exposure_end_sclk``
+     - The spacecraft clock at the observation's start, middle, and end, described below.
    * - ``spice_kernels``
      - The basenames of the furnished SPICE kernels that apply to the observation: those
        of the planet of the encounter, or of every planet with ``return_all_planets``,
@@ -171,9 +173,12 @@ value.
        (-31 or -32).
    * - ``spice_frame_is_frozen``
      - True when the frame is fixed from the image's own pointing record, False when it
-       is the camera's SPICE frame (see :doc:`user_guide_geometry`). This and the two
-       rows above describe the image's SPICE pointing, so a ``frame`` override does not
-       change them.
+       is the camera's SPICE frame (see :doc:`user_guide_geometry`).
+   * - ``clock_count_sclk``, ``ck_tolerance_ticks``
+     - The clock stop count at which the host looks for the image's pointing record,
+       and the tolerance of the lookup in clock ticks, described below. These and the
+       three rows above describe the image's SPICE pointing, so a ``frame`` override
+       does not change them.
    * - ``filepath``, ``basename``, ``image_url``, ``image_abspath``, ``label_url``,
        ``label_abspath``
      - The files read (see :doc:`user_guide_files`).
@@ -191,3 +196,53 @@ stop count is the image's FDS count, which also begins the name of the image fil
 The VICAR header gives only the stop count, as the FDS count ``34502.01`` in its
 ``LAB02`` line, which the host writes in the label's form. A start count comes only from
 the PDS3 label or the supplemental index.
+
+These counts do not mark the exposure. The stop count is the count of the frame in which
+the camera read out the image, which can be whole FDS minutes after the shutter closed,
+and the start count is often absent.
+
+The spacecraft clock of the exposure
+====================================
+
+``exposure_start_sclk``, ``exposure_midtime_sclk``, and ``exposure_end_sclk`` are the
+spacecraft clock at the observation's start, middle, and end, at its times as built, from
+its :attr:`~oops.Observation.time` and :attr:`~oops.Observation.midtime`, after any
+``cadence`` or ``timeshift`` override. For the Snapshot of an image these are the start,
+the middle, and the end of its one exposure. Each is the text that cspyce's ``sce2s``
+gives for that time in seconds TDB with the clock of the image's spacecraft, -31 for
+Voyager 1 or -32 for Voyager 2, unchanged and with its partition, such as
+``2/34502:01:001``. These three, not the label's counts, mark the exposure. The label's
+stop count is that of the frame in which the camera read out the image, as described
+above.
+
+A subfield is absent when the clock kernel does not cover its time, that is, when the
+time falls outside every partition of the clock, and each of the three is decided on its
+own. If no clock kernel is furnished, building the observation raises SPICE's
+``KERNELVARNOTFOUND`` error: a :exc:`KeyError` under cspyce's default error action, or a
+:exc:`RuntimeError` under its ``RUNTIME`` action. An observation from an index row has
+the same three subfields, for its own exposure (see :doc:`user_guide_index`). These
+subfields are optional for a caller: the host of a mission without a spacecraft clock
+gives none of them.
+
+The clock count of the pointing
+===============================
+
+``clock_count_sclk`` is the spacecraft clock stop count at which the host looks for the
+image's pointing record in the C kernels (see :doc:`user_guide_geometry`). It is the
+text that the SPICE routine ``scdecd`` gives for the count's ticks, partition included,
+such as ``2/34502:01:001``, and the SPICE routine ``scencd`` turns it back into those
+ticks. The count is the one the host uses for the time: ``SPACECRAFT_CLOCK_STOP_COUNT``,
+else ``IMAGE_NUMBER``, else the count with which the name of the image file begins, so
+it is given even where ``spacecraft_clock_stop_count`` is absent. Its partition is the
+one in which the count falls within the periods in which the spacecraft imaged its
+planets.
+
+The subfield is absent when the count falls within those periods in no partition or in
+more than one. Then the host looks for no record, and ``spice_frame_is_frozen`` is
+False. Like the other subfields of the image's SPICE pointing, it does not change with a
+``cadence``, ``timeshift`` or ``frame`` override.
+
+``ck_tolerance_ticks`` is the tolerance, in clock ticks of 60 ms, within which the host
+accepts a record at that count: 20, or 1.2 s. It is present exactly when
+``clock_count_sclk`` is. A program that writes a C kernel for these images must stamp
+each record within this many ticks of ``clock_count_sclk`` for the host to find it.
